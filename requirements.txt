@@ -1,0 +1,18 @@
+# Data manipulation & analysis
+pandas
+numpy
+
+# Visualization
+matplotlib
+seaborn
+
+# Machine Learning
+scikit-learn
+
+# Web / Backend
+fastapi
+uvicorn
+
+# Utilities
+jupyter
+python-dotenv
