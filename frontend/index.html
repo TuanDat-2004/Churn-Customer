@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Churn Insight — Dự báo khách hàng rời bỏ</title>
+  <meta name="description" content="Dashboard phân tích và dự báo hành vi rời bỏ của khách hàng thương mại điện tử (Online Retail II)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">CI</div>
+      <div>
+        <div class="brand-name">Churn Insight</div>
+        <div class="brand-sub">Online Retail II</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="#analytics" class="nav-link" id="nav-analytics" data-page="analytics">
+        <span class="nav-ico">◧</span> Analytics Dashboard
+      </a>
+      <a href="#risk" class="nav-link" id="nav-risk" data-page="risk">
+        <span class="nav-ico">⚠</span> Customer Risk Monitor
+      </a>
+      <a href="#sandbox" class="nav-link" id="nav-sandbox" data-page="sandbox">
+        <span class="nav-ico">⚗</span> Prediction Sandbox
+      </a>
+    </nav>
+    <div class="live-card" id="live-card">
+      <div class="live-row"><span class="live-dot" id="live-dot"></span><span id="live-text">Đang kết nối…</span></div>
+      <div class="live-meta">Phiên bản dữ liệu: <b id="live-version">–</b></div>
+      <div class="live-meta">Nạp lúc: <span id="live-loaded">–</span></div>
+      <div class="live-meta">Mô hình: <span id="live-model">–</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="banner" id="model-banner" hidden></div>
+
+    <!-- ===================================================== ANALYTICS -->
+    <section class="page" id="page-analytics">
+      <header class="page-head">
+        <div>
+          <h1>Tổng quan dữ liệu &amp; churn</h1>
+          <p class="muted" id="ov-sub">–</p>
+        </div>
+      </header>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid grid-2">
+        <div class="card span-2">
+          <div class="card-head"><h2>Doanh thu &amp; số hóa đơn theo tháng</h2><span class="tag">trước ngày chốt</span></div>
+          <div class="chart-box tall"><canvas id="chart-monthly"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Tỷ lệ churn qua các ngày chốt</h2><span class="tag">cửa sổ 90 ngày</span></div>
+          <div class="chart-box"><canvas id="chart-snapshot"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Tỷ lệ churn theo Recency</h2><span class="tag">kiểm định nhãn</span></div>
+          <div class="chart-box"><canvas id="chart-recency"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Top quốc gia theo số khách</h2></div>
+          <div class="chart-box"><canvas id="chart-country"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Phân phối điểm rủi ro</h2><span class="tag">theo nhãn thật</span></div>
+          <div class="chart-box"><canvas id="chart-proba"></canvas></div>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><h2>Top sản phẩm theo doanh thu</h2></div>
+          <div class="table-wrap"><table class="table" id="tbl-products"></table></div>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><h2>Quy trình làm sạch dữ liệu</h2><span class="tag">g2_cleaning_report.csv</span></div>
+          <div class="funnel" id="funnel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== RISK MONITOR -->
+    <section class="page" id="page-risk" hidden>
+      <header class="page-head">
+        <div>
+          <h1>Khách hàng có nguy cơ rời bỏ</h1>
+          <p class="muted">Sắp xếp theo xác suất churn dự báo — ưu tiên chăm sóc nhóm rủi ro cao.</p>
+        </div>
+      </header>
+
+      <div class="risk-pills" id="risk-pills"></div>
+
+      <div class="card">
+        <div class="toolbar">
+          <input id="risk-search" class="input" placeholder="Tìm theo Customer ID…" />
+          <select id="risk-sort" class="input">
+            <option value="churn_proba">Xác suất churn</option>
+            <option value="Recency">Recency</option>
+            <option value="Frequency">Frequency</option>
+            <option value="Monetary">Monetary</option>
+            <option value="CustomerID">Customer ID</option>
+          </select>
+          <button id="risk-order" class="btn ghost" data-order="desc">↓ Giảm dần</button>
+        </div>
+        <div class="table-wrap"><table class="table hover" id="tbl-customers"></table></div>
+        <div class="pager">
+          <button class="btn ghost" id="pg-prev">‹ Trước</button>
+          <span id="pg-info" class="muted">–</span>
+          <button class="btn ghost" id="pg-next">Sau ›</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== SANDBOX -->
+    <section class="page" id="page-sandbox" hidden>
+      <header class="page-head">
+        <div>
+          <h1>Thử nghiệm dự báo</h1>
+          <p class="muted">Nhập hành vi giao dịch của một khách hàng giả định — kết quả cập nhật ngay khi thay đổi.</p>
+        </div>
+      </header>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Thông số khách hàng</h2>
+            <div class="presets">
+              <button class="btn chip" id="preset-loyal" data-preset="loyal">Trung thành</button>
+              <button class="btn chip" id="preset-risky" data-preset="risky">Có nguy cơ</button>
+              <button class="btn chip" id="preset-new" data-preset="once">Mua 1 lần</button>
+            </div>
+          </div>
+          <form id="sandbox-form" class="form"></form>
+        </div>
+        <div class="card result-card">
+          <div class="card-head"><h2>Kết quả dự báo</h2></div>
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 200 120" class="gauge">
+              <defs>
+                <linearGradient id="gauge-grad" x1="0" x2="1">
+                  <stop offset="0%" stop-color="#34d399" />
+                  <stop offset="50%" stop-color="#fbbf24" />
+                  <stop offset="100%" stop-color="#f43f5e" />
+                </linearGradient>
+              </defs>
+              <path d="M20 100 A80 80 0 0 1 180 100" class="gauge-bg" />
+              <path d="M20 100 A80 80 0 0 1 180 100" class="gauge-fg" id="gauge-fg" />
+            </svg>
+            <div class="gauge-value" id="gauge-value">–</div>
+            <div class="gauge-label" id="gauge-label">–</div>
+          </div>
+          <h3 class="sub-h">Đặc trưng tác động mạnh nhất</h3>
+          <div id="sandbox-explain" class="explain"></div>
+          <p class="hint">Đóng góp = hệ số hồi quy logistic × giá trị đã chuẩn hóa. Đỏ: đẩy về churn · Xanh: giữ chân.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Chi tiết khách hàng -->
+  <div class="drawer-mask" id="drawer-mask" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <button class="drawer-close" id="drawer-close" aria-label="Đóng">×</button>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

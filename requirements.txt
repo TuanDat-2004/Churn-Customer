@@ -1,6 +1,7 @@
 # Data manipulation & analysis
 pandas
 numpy
+openpyxl
 
 # Visualization
 matplotlib
@@ -8,11 +9,17 @@ seaborn
 
 # Machine Learning
 scikit-learn
+xgboost
+shap
+joblib
 
 # Web / Backend
 fastapi
 uvicorn
+sqlalchemy
+psycopg2-binary
 
 # Utilities
 jupyter
+ipykernel
 python-dotenv

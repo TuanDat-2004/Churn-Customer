@@ -1,0 +1,11 @@
+,Không churn,Churn,Chênh lệch (Churn / Không churn)
+Frequency_30d,0.4686,0.0842,0.1796
+Frequency_90d,1.3609,0.2606,0.1915
+Monetary_30d,235.5734,28.5142,0.121
+Monetary_90d,674.156,85.5924,0.127
+Ratio_Freq_90d,0.1895,0.092,0.4853
+Ratio_Monetary_90d,0.1833,0.0875,0.4775
+Tenure,439.4105,422.2125,0.9609
+IsOneTimeBuyer,0.1521,0.437,2.8736
+AvgInterPurchaseDays,104.0563,218.6902,2.1017
+RecencyToIntervalRatio,1.8583,3.972,2.1374

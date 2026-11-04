@@ -1,0 +1,5 @@
+Feature set,n_features,val_PR_AUC_ensemble
+F26 hiện tại (21 + trend + mùa vụ + ActiveDays),26,0.8511
+F21 gốc (Giai đoạn 3),21,0.8513
+F22 = F21 + ActiveDays_90d,22,0.8508
+F18 = F22 bỏ cột log trùng lặp,18,0.8516

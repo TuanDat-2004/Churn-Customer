@@ -1,0 +1,15 @@
+{
+  "Logistic Regression": {
+    "C": 0.01,
+    "class_weight": "balanced"
+  },
+  "Random Forest": {
+    "max_depth": 4,
+    "min_samples_leaf": 5
+  },
+  "XGBoost": {
+    "max_depth": 2,
+    "learning_rate": 0.03,
+    "subsample": 1.0
+  }
+}
