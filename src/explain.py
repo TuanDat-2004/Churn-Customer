@@ -2,7 +2,7 @@
 
 Dùng các mô hình cuối (models/final_*.joblib, bộ đặc trưng trong models/final_features.json,
 sinh bởi src.final_model; trước đó là g5b_* với 26 đặc trưng) và giải thích
-trên tập test 2011-09-09. Đầu ra:
+trên tập test 2020-06-22. Đầu ra:
   reports/tables/g6_shap_importance.csv   mean|SHAP| của từng mô hình (log-odds)
   reports/tables/g6_feature_corr.csv      tương quan Spearman của đặc trưng với Recency
   reports/figures/g6_shap_summary_xgb.png beeswarm XGBoost
@@ -25,12 +25,13 @@ import pandas as pd
 import shap
 
 from src import data_prep
+from src.robustness import build_monthly
 from src.modeling import FIGURES, MODELS, TABLES
 
 ALL_FEATURES = json.loads((MODELS / "final_features.json").read_text(encoding="utf-8"))["features"]
 
 SEED = 0
-N_SAMPLE = 2000
+N_SAMPLE = 5000
 
 
 def shap_values(model, kind: str, X: pd.DataFrame, background: pd.DataFrame) -> np.ndarray:
@@ -48,10 +49,10 @@ def shap_values(model, kind: str, X: pd.DataFrame, background: pd.DataFrame) -> 
 
 
 def main() -> None:
-    df = pd.read_csv(data_prep.PROCESSED_DIR / "features_monthly.csv")
-    test = df[df["snapshot_date"] == "2011-09-09"]
+    df = build_monthly()
+    test = data_prep.load_snapshot("2020-06-22", n=50_000, seed=SEED)   # mẫu ngẫu nhiên từ tập test
     X = test[ALL_FEATURES].sample(min(N_SAMPLE, len(test)), random_state=SEED).reset_index(drop=True)
-    bg = df[df["snapshot_date"] < "2011-06-10"][ALL_FEATURES].sample(500, random_state=SEED)
+    bg = df[df["snapshot_date"] < "2020-03-23"][ALL_FEATURES].sample(500, random_state=SEED)
 
     lr = joblib.load(MODELS / "final_logistic_regression.joblib")
     rf = joblib.load(MODELS / "final_random_forest.joblib")[0]
@@ -78,7 +79,7 @@ def main() -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     plt.figure()
     shap.summary_plot(sv["XGBoost"], X, show=False, max_display=15)
-    plt.title("SHAP - XGBoost (tập test 2011-09-09)")
+    plt.title("SHAP - XGBoost (tập test 2020-06-22)")
     plt.tight_layout()
     plt.savefig(FIGURES / "g6_shap_summary_xgb.png", dpi=150)
     plt.close()

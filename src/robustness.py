@@ -3,17 +3,17 @@
 Hai phần, đều dùng SIÊU THAM SỐ CỐ ĐỊNH lấy từ g5b_best_params.json (đã chọn trên val trước đó),
 không chỉnh lại theo tập test:
 
-A. Ablation trên test 2011-09-09: thêm lần lượt từng cải tiến để biết cái nào có tác dụng.
-     V0  1 ngày chốt (2010-09-09), 21 đặc trưng            (~ Giai đoạn 5)
-     V1  + nhiều ngày chốt (2010-03 .. 2010-10)
-     V2  + đặc trưng mới (xu hướng, số ngày hoạt động, mùa vụ)
-     V3  + refit thêm các snapshot gần test (<= 2011-06-09)
-   Kèm CI bootstrap CÓ GHÉP CẶP cho chênh lệch giữa V(k) và V(k-1).
+A. Ablation trên test 2020-06-22 (toàn bộ khách): thêm lần lượt từng cải tiến để biết cái nào có tác dụng.
+     V0  1 ngày chốt (2019-06-22), đặc trưng gốc            (~ Giai đoạn 5)
+     V1  + nhiều ngày chốt (2019-03 .. 2019-08)
+     V2  + đặc trưng mới (xu hướng 30 ngày, tuổi, trạng thái thành viên)
+     V3  + refit thêm các snapshot gần test (<= 2020-03-22)
+   Kèm CI bootstrap CÓ GHÉP CẶP cho chênh lệch giữa V(k) và V(k-1). V0 dùng cùng số dòng huấn luyện như V1
+   để chênh lệch V0->V1 chỉ phản ánh việc "nhiều ngày chốt", không phải "nhiều dữ liệu hơn".
 
-B. Đánh giá nhiều ngày chốt test (rolling-origin): T = 2011-06-09, 07-09, 08-09, 09-09.
+B. Đánh giá nhiều ngày chốt test (rolling-origin): T = 2020-03-22, 04-22, 05-22, 06-22.
    Với mỗi T chỉ huấn luyện trên snapshot có nhãn kết thúc <= T, so với luật RFM,
-   kèm CI bootstrap ghép cặp cho (mô hình - RFM). T >= 2011-06-09 để cửa sổ nhãn của tập val
-   (dùng chọn tham số, kết thúc 2011-06-07) không chồng lên tập test.
+   kèm CI bootstrap ghép cặp cho (mô hình - RFM). Mỗi T đánh giá trên mẫu EVAL_N khách (T cuối: toàn bộ).
 
 Chạy:  python -m src.robustness
 """
@@ -27,31 +27,31 @@ from scipy.stats import rankdata
 from sklearn.metrics import average_precision_score
 
 from src import data_prep
-from src.features import FEATURE_COLUMNS, compute_customer_features
+from src.features import FEATURE_COLUMNS
 from src.modeling import TABLES, rfm_rule_score
-from src.modeling_v2 import ALL_FEATURES, GRIDS, extra_features, make_models
+from src.modeling_v2 import ALL_FEATURES, GRIDS, N_PER_SNAP, make_models
 
 SEEDS = (0, 1, 2)
-MONTHLY = pd.date_range("2010-03-09", "2011-09-09", freq=pd.DateOffset(months=1))
-CACHE = data_prep.PROCESSED_DIR / "features_monthly.csv"
+MONTHLY = pd.date_range("2019-03-22", "2020-06-22", freq=pd.DateOffset(months=1))
+CACHE = data_prep.PROCESSED_DIR / "features_monthly.parquet"
 WINDOW = pd.Timedelta(days=data_prep.CHURN_WINDOW_DAYS)
 MODELS = list(GRIDS)
+EVAL_N = 300_000
+TEST_DAY = pd.Timestamp("2020-06-22")
+OLD_FEATURES = [c for c in FEATURE_COLUMNS if c not in ("Freq_Trend", "Monetary_Trend", "Age", "ClubStatus")]
 
 
 def build_monthly() -> pd.DataFrame:
+    """Mẫu N_PER_SNAP khách cho mỗi ngày chốt hằng tháng (dùng làm dữ liệu huấn luyện)."""
     if CACHE.exists():
-        return pd.read_csv(CACHE)
-    purchases, cancelled, _ = data_prep.clean_transactions(data_prep.load_raw())
+        return pd.read_parquet(CACHE)
     parts = []
     for snap in MONTHLY:
-        labels, before, canc = data_prep.build_snapshot(purchases, cancelled, snap)
-        feats = compute_customer_features(before, canc, labels, snap)
-        feats = feats.merge(extra_features(before, snap), on="CustomerID", how="left")
-        feats.insert(1, "snapshot_date", snap.strftime("%Y-%m-%d"))
+        feats = data_prep.load_snapshot(snap, n=N_PER_SNAP, seed=0)
         parts.append(feats)
-        print(f"{snap.date()}: {len(feats)} khách, churn={feats['churn'].mean():.3f}")
+        print(f"{snap.date()}: {len(feats)} khách (mẫu), churn={feats['churn'].mean():.3f}")
     df = pd.concat(parts, ignore_index=True)
-    df.to_csv(CACHE, index=False)
+    df.to_parquet(CACHE, index=False)
     return df
 
 
@@ -74,7 +74,7 @@ def score_all(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], params:
     return out
 
 
-def paired_bootstrap(y, s_a, s_b, n=500, seed=0):
+def paired_bootstrap(y, s_a, s_b, n=60, seed=0):
     """CI 95% của AP(a) - AP(b) khi resample cùng chỉ số khách hàng."""
     rng = np.random.default_rng(seed)
     y, s_a, s_b = map(np.asarray, (y, s_a, s_b))
@@ -94,14 +94,15 @@ def snaps(df, lo, hi):
 
 
 def part_a(df, params) -> None:
-    test = snaps(df, "2011-09-09", "2011-09-09")
+    test = data_prep.load_snapshot(TEST_DAY)           # toàn bộ khách
     y = test["churn"].to_numpy()
-    F21, F26 = FEATURE_COLUMNS, ALL_FEATURES
+    n_multi = len(snaps(df, "2019-03-22", "2019-08-22"))
+    single = data_prep.load_snapshot("2019-06-22", n=n_multi, seed=1)   # cùng số dòng với V1
     variants = {
-        "V0 một ngày chốt, 21 đặc trưng": (snaps(df, "2010-09-09", "2010-09-09"), F21),
-        "V1 + nhiều ngày chốt": (snaps(df, "2010-03-09", "2010-10-09"), F21),
-        "V2 + đặc trưng mới": (snaps(df, "2010-03-09", "2010-10-09"), F26),
-        "V3 + refit gần test": (snaps(df, "2010-03-09", "2011-06-09"), F26),
+        "V0 một ngày chốt, đặc trưng gốc": (single, OLD_FEATURES),
+        "V1 + nhiều ngày chốt": (snaps(df, "2019-03-22", "2019-08-22"), OLD_FEATURES),
+        "V2 + đặc trưng mới": (snaps(df, "2019-03-22", "2019-08-22"), ALL_FEATURES),
+        "V3 + refit gần test": (snaps(df, "2019-03-22", "2020-03-22"), ALL_FEATURES),
     }
     rows, ens_scores = [], {}
     for vname, (train, feats) in variants.items():
@@ -111,7 +112,7 @@ def part_a(df, params) -> None:
         for m in MODELS + ["Ensemble", "Luật RFM"]:
             row[m] = round(average_precision_score(y, sc[m]), 4)
         rows.append(row)
-        print(row)
+        print(row, flush=True)
     table = pd.DataFrame(rows)
     names = list(variants)
     for k in range(1, len(names)):
@@ -121,16 +122,21 @@ def part_a(df, params) -> None:
         table.loc[k, "CI95_low"], table.loc[k, "CI95_high"] = round(lo, 4), round(hi, 4)
         table.loc[k, "P(delta>0)"] = round(p, 3)
     table.to_csv(TABLES / "g5c_ablation.csv", index=False)
-    print("\n[A] Ablation (PR-AUC trên test 2011-09-09):\n", table.to_string(index=False))
+    print("\n[A] Ablation (PR-AUC trên test 2020-06-22):\n", table.to_string(index=False))
+
+
+def eval_table(T: pd.Timestamp) -> pd.DataFrame:
+    """Tập đánh giá cho ngày chốt T: toàn bộ khách nếu là ngày chốt test cuối, còn lại lấy mẫu EVAL_N."""
+    return data_prep.load_snapshot(T, n=None if T == TEST_DAY else EVAL_N, seed=7)
 
 
 def part_b(df, params) -> None:
     rows, deltas = [], {m: [] for m in MODELS + ["Ensemble"]}
-    tests = pd.to_datetime(["2011-06-09", "2011-07-09", "2011-08-09", "2011-09-09"])
+    tests = pd.to_datetime(["2020-03-22", "2020-04-22", "2020-05-22", "2020-06-22"])
+    d = pd.to_datetime(df["snapshot_date"])
     for T in tests:
-        d = pd.to_datetime(df["snapshot_date"])
         train = df[d + WINDOW <= T]
-        test = df[d == T]
+        test = eval_table(T)
         y = test["churn"].to_numpy()
         sc = score_all(train, test, ALL_FEATURES, params)
         row = {"Test snapshot": T.date(), "n_train": len(train), "n_test": len(test),
@@ -142,7 +148,7 @@ def part_b(df, params) -> None:
             row[f"d_{m}_vs_RFM_CI"] = f"[{lo:+.3f}, {hi:+.3f}]"
             deltas[m].append(row[m] - row["Luật RFM"])
         rows.append(row)
-        print(row)
+        print(row, flush=True)
     table = pd.DataFrame(rows)
     table.to_csv(TABLES / "g5c_rolling.csv", index=False)
     summary = pd.DataFrame({

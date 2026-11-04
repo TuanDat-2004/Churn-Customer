@@ -1,16 +1,17 @@
 """Huấn luyện cải tiến (Giai đoạn 5b).
 
-So với src/modeling.py (Giai đoạn 5) có 4 cải tiến:
+So với src/modeling.py (Giai đoạn 5) có các cải tiến:
   1. Nhiều ngày chốt (mỗi tháng một snapshot) -> nhiều dòng huấn luyện hơn.
-  2. Đặc trưng mới: xu hướng 30 ngày, số ngày hoạt động 90 ngày, mùa vụ (tháng của ngày chốt).
-  3. Huấn luyện lại cuối cùng trên cả dữ liệu val + các snapshot gần test hơn (giảm lệch phân phối).
-  4. Trung bình nhiều seed, ensemble, và khoảng tin cậy bootstrap cho tập test.
+  2. Huấn luyện lại cuối cùng trên cả dữ liệu val + các snapshot gần test hơn (giảm lệch phân phối).
+  3. Trung bình nhiều seed, ensemble, và khoảng tin cậy bootstrap cho tập test.
+(Đặc trưng xu hướng 30 ngày và nhân khẩu học đã nằm sẵn trong FEATURE_COLUMNS của bản H&M.)
 
+Mỗi ngày chốt huấn luyện chỉ lấy mẫu N_PER_SNAP khách (tiết kiệm RAM); tập test dùng TOÀN BỘ khách.
 Chống rò rỉ thời gian (nhãn của snapshot sau cùng không vượt qua ngày chốt của tập kế tiếp):
-  train  : 2010-03-09 .. 2010-10-09 (nhãn kết thúc <= 2011-01-07)
-  val    : 2011-01-09 .. 2011-03-09 (nhãn kết thúc <= 2011-06-07)
-  refit+ : 2011-04-09 .. 2011-06-09 (nhãn kết thúc <= 2011-09-07, trước ngày chốt test)
-  test   : 2011-09-09 (giữ nguyên như Giai đoạn 4)
+  train  : 2019-03-22 .. 2019-08-22 (nhãn kết thúc <= 2019-11-20)
+  val    : 2019-11-22 .. 2020-01-22
+  refit+ : 2020-02-22 .. 2020-03-22 (nhãn kết thúc <= 2020-06-20, trước ngày chốt test)
+  test   : 2020-06-22 (giữ nguyên như Giai đoạn 4)
 
 Chạy:  python -m src.modeling_v2
 """
@@ -31,57 +32,34 @@ from scipy.stats import rankdata
 from xgboost import XGBClassifier
 
 from src import data_prep
-from src.features import FEATURE_COLUMNS, compute_customer_features
+from src.features import FEATURE_COLUMNS
 from src.modeling import FIGURES, MODELS, TABLES, evaluate, rfm_rule_score
-from src.splits import SPLITS, load_split
+from src.splits import SPLITS
 
-SEEDS = (0, 1, 2, 3, 4)
+SEEDS = (0, 1, 2)
+N_PER_SNAP = 25_000          # số khách lấy mẫu mỗi ngày chốt huấn luyện
 SNAPSHOT_GROUPS = {
-    "train": pd.date_range("2010-03-09", "2010-10-09", freq=pd.DateOffset(months=1)),
-    "val": pd.date_range("2011-01-09", "2011-03-09", freq=pd.DateOffset(months=1)),
-    "extra": pd.date_range("2011-04-09", "2011-06-09", freq=pd.DateOffset(months=1)),
+    "train": pd.date_range("2019-03-22", "2019-08-22", freq=pd.DateOffset(months=1)),
+    "val": pd.date_range("2019-11-22", "2020-01-22", freq=pd.DateOffset(months=1)),
+    "extra": pd.date_range("2020-02-22", "2020-03-22", freq=pd.DateOffset(months=1)),
 }
-EXTRA_FEATURES = ["Freq_Trend", "Monetary_Trend", "ActiveDays_90d", "Month_sin", "Month_cos"]
-ALL_FEATURES = FEATURE_COLUMNS + EXTRA_FEATURES
-CACHE = data_prep.PROCESSED_DIR / "features_multi.csv"
-
-
-def extra_features(before: pd.DataFrame, snapshot: pd.Timestamp) -> pd.DataFrame:
-    t = before.rename(columns={"Customer ID": "CustomerID"}).copy()
-    t["Revenue"] = t["Quantity"] * t["Price"]
-    prev = t[(t["InvoiceDate"] >= snapshot - pd.Timedelta(days=60))
-             & (t["InvoiceDate"] < snapshot - pd.Timedelta(days=30))].groupby("CustomerID")
-    last = t[t["InvoiceDate"] >= snapshot - pd.Timedelta(days=30)].groupby("CustomerID")
-    r90 = t[t["InvoiceDate"] >= snapshot - pd.Timedelta(days=90)]
-    idx = pd.Index(sorted(t["CustomerID"].unique()), name="CustomerID")
-    f = pd.DataFrame(index=idx)
-    f["Freq_Trend"] = (last["Invoice"].nunique().reindex(idx).fillna(0)
-                       - prev["Invoice"].nunique().reindex(idx).fillna(0))
-    f["Monetary_Trend"] = (last["Revenue"].sum().reindex(idx).fillna(0)
-                           - prev["Revenue"].sum().reindex(idx).fillna(0))
-    f["ActiveDays_90d"] = (r90.assign(D=r90["InvoiceDate"].dt.normalize())
-                           .groupby("CustomerID")["D"].nunique().reindex(idx).fillna(0))
-    f["Month_sin"] = np.sin(2 * np.pi * snapshot.month / 12)
-    f["Month_cos"] = np.cos(2 * np.pi * snapshot.month / 12)
-    return f.reset_index()
+ALL_FEATURES = FEATURE_COLUMNS
+CACHE = data_prep.PROCESSED_DIR / "features_multi.parquet"
 
 
 def build_multi() -> pd.DataFrame:
+    """Bảng mẫu train/val/extra (mỗi ngày chốt N_PER_SNAP khách). Test được nạp riêng, đầy đủ."""
     if CACHE.exists():
-        return pd.read_csv(CACHE)
-    purchases, cancelled, _ = data_prep.clean_transactions(data_prep.load_raw())
+        return pd.read_parquet(CACHE)
     parts = []
-    for group, snaps in list(SNAPSHOT_GROUPS.items()) + [("test", [SPLITS["test"]])]:
+    for group, snaps in SNAPSHOT_GROUPS.items():
         for snap in snaps:
-            labels, before, canc = data_prep.build_snapshot(purchases, cancelled, snap)
-            feats = compute_customer_features(before, canc, labels, snap)
-            feats = feats.merge(extra_features(before, snap), on="CustomerID", how="left")
-            feats.insert(1, "snapshot_date", snap.strftime("%Y-%m-%d"))
-            feats.insert(2, "group", group)
+            feats = data_prep.load_snapshot(snap, n=N_PER_SNAP, seed=0)
+            feats.insert(3, "group", group)
             parts.append(feats)
-            print(f"{group} {snap.date()}: {len(feats)} khách, churn={feats['churn'].mean():.3f}")
+            print(f"{group} {snap.date()}: {len(feats)} khách (mẫu), churn={feats['churn'].mean():.3f}")
     df = pd.concat(parts, ignore_index=True)
-    df.to_csv(CACHE, index=False)
+    df.to_parquet(CACHE, index=False)
     return df
 
 
@@ -127,7 +105,7 @@ def fit_predict_seeds(name, params, X, y, Xnew):
     return np.mean([m.predict_proba(Xnew)[:, 1] for m in models], axis=0), models
 
 
-def bootstrap_ci(y, s, n=300, seed=0):
+def bootstrap_ci(y, s, n=40, seed=0):
     rng = np.random.default_rng(seed)
     y, s = np.asarray(y), np.asarray(s)
     vals = []
@@ -143,7 +121,7 @@ def main() -> None:
     TABLES.mkdir(parents=True, exist_ok=True)
     df = build_multi()
     tr, va, ex = (df[df["group"] == g] for g in ("train", "val", "extra"))
-    te = df[df["group"] == "test"]
+    te = data_prep.load_snapshot(SPLITS["test"])   # toàn bộ khách của ngày chốt test
     print(f"train={len(tr)}, val={len(va)}, extra={len(ex)}, test={len(te)}")
     yte = te["churn"].to_numpy()
 

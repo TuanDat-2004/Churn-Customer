@@ -5,7 +5,7 @@ tham số tốt nhất, đánh giá MỘT lần trên test. Baseline: Dummy và 
 
 Chạy:  python -m src.modeling
 Đầu ra: reports/tables/g5_*.csv, reports/figures/g5_*.png, models/g5_*.joblib
-(không ghi đè models/churn_model.joblib của dashboard vì dashboard dùng 7 đặc trưng).
+(không ghi đè models/churn_model.joblib của dashboard vì dashboard dùng 7 đặc trưng).\nDữ liệu: H&M, 1,36 triệu khách; train/val lấy mẫu ngẫu nhiên, test dùng toàn bộ khách.
 """
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ FIGURES = ROOT / "reports" / "figures"
 MODELS = ROOT / "models"
 SEED = 42
 TOP_K = (0.1, 0.2, 0.3)
+N_TRAIN = 100_000   # số khách lấy mẫu cho tập train
+N_VAL = 100_000     # số khách lấy mẫu cho tập val
 
 
 # ---------------------------------------------------------------- metrics
@@ -107,7 +109,9 @@ def main() -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     MODELS.mkdir(parents=True, exist_ok=True)
 
-    tr, va, te = (load_split(n) for n in ("train", "val", "test"))
+    tr = load_split("train", n=N_TRAIN, seed=SEED)   # huấn luyện / chọn tham số trên mẫu để tiết kiệm RAM
+    va = load_split("val", n=N_VAL, seed=SEED)
+    te = load_split("test")                          # đánh giá trên TOÀN BỘ khách của ngày chốt test
     Xtr, ytr = tr[FEATURE_COLUMNS], tr["churn"]
     Xva, yva = va[FEATURE_COLUMNS], va["churn"]
     Xte, yte = te[FEATURE_COLUMNS], te["churn"]

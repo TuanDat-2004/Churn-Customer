@@ -1,0 +1,15 @@
+n_train,Model,PR_AUC,seconds
+10000,Logistic Regression,0.8957,0
+10000,Random Forest,0.873,7
+10000,XGBoost,0.8669,1
+30000,Logistic Regression,0.8953,0
+30000,Random Forest,0.886,8
+30000,XGBoost,0.8868,1
+100000,Logistic Regression,0.8955,1
+100000,Random Forest,0.8902,12
+100000,XGBoost,0.8933,1
+300000,Logistic Regression,0.8955,1
+300000,Random Forest,0.8927,38
+300000,XGBoost,0.8956,2
+897645,Logistic Regression,0.8956,3
+897645,XGBoost,0.8962,6
