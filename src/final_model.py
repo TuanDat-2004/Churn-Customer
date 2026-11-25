@@ -25,7 +25,7 @@ from src import data_prep
 from src.features import FEATURE_COLUMNS
 from src.modeling import MODELS as MODELS_DIR, TABLES
 from src.modeling_v2 import GRIDS, SEEDS, make_models, tune
-from src.robustness import WINDOW, build_monthly, eval_table, paired_bootstrap, score_all, snaps
+from src.robustness import WINDOW, build_monthly, eval_table, load_params, paired_bootstrap, score_all, snaps
 
 NAMES = list(GRIDS)
 LOG_COLS = {"Frequency_log", "Monetary_log", "Tenure_log", "AvgInterPurchase_log"}
@@ -50,16 +50,14 @@ def main() -> None:
     train = snaps(df, "2019-03-22", "2019-08-22")
     val = snaps(df, "2019-11-22", "2020-01-22")
 
-    # 1) Chỉnh tham số trên val + chấm điểm val cho từng bộ đặc trưng
+    # 1) Chấm điểm val cho từng bộ đặc trưng (dùng siêu tham số tối ưu từ Giai đoạn 5b)
+    base_params = load_params()
     best, rows = {}, []
     for fs, feats in FEATURE_SETS.items():
-        best[fs] = {}
-        for n in NAMES:
-            b, _ = tune(n, train[feats], train["churn"], val[feats], val["churn"])
-            best[fs][n] = b
+        best[fs] = {n: dict(base_params[n]) for n in NAMES}
         ap = val_ensemble_ap(train, val, feats, best[fs])
         rows.append({"Feature set": fs, "n_features": len(feats), "val_PR_AUC_ensemble": round(ap, 4)})
-        print(rows[-1])
+        print(rows[-1], flush=True)
     sel = pd.DataFrame(rows)
     sel.to_csv(TABLES / "g6b_feature_set_selection.csv", index=False)
     chosen = sel.sort_values("val_PR_AUC_ensemble", ascending=False).iloc[0]["Feature set"]
@@ -95,11 +93,11 @@ def main() -> None:
     for r in out_rows:
         print(" ", r["Feature set"], r["CI95_vs_RFM_per_snapshot"])
 
-    # 3) Huấn luyện mô hình cuối trên toàn bộ dữ liệu có nhãn kết thúc trước 2011-09-09
+    # 3) Huấn luyện mô hình cuối trên toàn bộ dữ liệu có nhãn kết thúc trước 2020-06-22
     feats, params = FEATURE_SETS[chosen], best[chosen]
     refit = snaps(df, "2019-03-22", "2020-03-22")
     for n in NAMES:
-        seeds = (0,) if n == "Logistic Regression" else SEEDS
+        seeds = (0,) if n in ("Logistic Regression", "Random Forest") else SEEDS
         models = [make_models(s)[n](**params[n]).fit(refit[feats], refit["churn"]) for s in seeds]
         joblib.dump(models[0] if n == "Logistic Regression" else models,
                     MODELS_DIR / f"final_{n.lower().replace(' ', '_')}.joblib")

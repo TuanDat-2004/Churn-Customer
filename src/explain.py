@@ -28,10 +28,8 @@ from src import data_prep
 from src.robustness import build_monthly
 from src.modeling import FIGURES, MODELS, TABLES
 
-ALL_FEATURES = json.loads((MODELS / "final_features.json").read_text(encoding="utf-8"))["features"]
-
 SEED = 0
-N_SAMPLE = 5000
+N_SAMPLE = 2000
 
 
 def shap_values(model, kind: str, X: pd.DataFrame, background: pd.DataFrame) -> np.ndarray:
@@ -49,6 +47,7 @@ def shap_values(model, kind: str, X: pd.DataFrame, background: pd.DataFrame) -> 
 
 
 def main() -> None:
+    ALL_FEATURES = json.loads((MODELS / "final_features.json").read_text(encoding="utf-8"))["features"]
     df = build_monthly()
     test = data_prep.load_snapshot("2020-06-22", n=50_000, seed=SEED)   # mẫu ngẫu nhiên từ tập test
     X = test[ALL_FEATURES].sample(min(N_SAMPLE, len(test)), random_state=SEED).reset_index(drop=True)

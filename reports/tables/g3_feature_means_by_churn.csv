@@ -1,11 +1,23 @@
-,Không churn,Churn,Chênh lệch (Churn / Không churn)
-Frequency_30d,0.4686,0.0842,0.1796
-Frequency_90d,1.3609,0.2606,0.1915
-Monetary_30d,235.5734,28.5142,0.121
-Monetary_90d,674.156,85.5924,0.127
-Ratio_Freq_90d,0.1895,0.092,0.4853
-Ratio_Monetary_90d,0.1833,0.0875,0.4775
-Tenure,439.4105,422.2125,0.9609
-IsOneTimeBuyer,0.1521,0.437,2.8736
-AvgInterPurchaseDays,104.0563,218.6902,2.1017
-RecencyToIntervalRatio,1.8583,3.972,2.1374
+,Không churn (0),Churn (1),Tỷ lệ (Churn / Không churn)
+Recency,95.3726,269.5693,2.8265
+Frequency,11.4246,3.2084,0.2808
+Monetary,1.1299,0.3166,0.2802
+ProductDiversity,11.791,4.8323,0.4098
+OnlineRatio,0.6275,0.6848,1.0913
+AOV,0.0979,0.0968,0.9887
+AvgBasketSize,3.5601,3.514,0.987
+MonthlySpendStd,0.091,0.0385,0.4236
+Frequency_30d,0.7071,0.1337,0.1891
+Frequency_90d,1.6156,0.3658,0.2264
+Monetary_30d,0.0657,0.0132,0.2004
+Monetary_90d,0.1715,0.0393,0.2294
+Ratio_Freq_90d,0.1881,0.1393,0.7408
+Ratio_Monetary_90d,0.1974,0.142,0.7196
+Tenure,490.1238,418.1137,0.8531
+IsOneTimeBuyer,0.0914,0.4686,5.1264
+AvgInterPurchaseDays,82.3035,215.3387,2.6164
+RecencyToIntervalRatio,2.6969,8.044,2.9826
+Freq_Trend,0.2209,0.0226,0.1024
+Monetary_Trend,0.0141,0.0012,0.0846
+Age,35.181,37.1938,1.0572
+ClubStatus,0.0138,0.0927,6.7311

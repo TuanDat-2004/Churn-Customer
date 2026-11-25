@@ -20,6 +20,9 @@ Chạy:  python -m src.robustness
 from __future__ import annotations
 
 import json
+import warnings
+
+warnings.filterwarnings("ignore", category=UserWarning)
 
 import numpy as np
 import pandas as pd
@@ -64,7 +67,7 @@ def score_all(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], params:
     """Điểm rủi ro của từng mô hình + ensemble (trung bình thứ hạng) + luật RFM trên tập test."""
     out = {"Luật RFM": rfm_rule_score(test)}
     for name in MODELS:
-        seeds = (0,) if name == "Logistic Regression" else SEEDS
+        seeds = (0,) if name in ("Logistic Regression", "Random Forest") else SEEDS
         preds = []
         for s in seeds:
             m = make_models(s)[name](**params[name]).fit(train[feats], train["churn"])
@@ -74,10 +77,13 @@ def score_all(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], params:
     return out
 
 
-def paired_bootstrap(y, s_a, s_b, n=60, seed=0):
+def paired_bootstrap(y, s_a, s_b, n=60, seed=0, max_n=100_000):
     """CI 95% của AP(a) - AP(b) khi resample cùng chỉ số khách hàng."""
     rng = np.random.default_rng(seed)
     y, s_a, s_b = map(np.asarray, (y, s_a, s_b))
+    if len(y) > max_n:
+        idx = rng.choice(len(y), max_n, replace=False)
+        y, s_a, s_b = y[idx], s_a[idx], s_b[idx]
     d = []
     for _ in range(n):
         i = rng.integers(0, len(y), len(y))
@@ -125,9 +131,14 @@ def part_a(df, params) -> None:
     print("\n[A] Ablation (PR-AUC trên test 2020-06-22):\n", table.to_string(index=False))
 
 
+_EVAL_CACHE: dict = {}
+
+
 def eval_table(T: pd.Timestamp) -> pd.DataFrame:
-    """Tập đánh giá cho ngày chốt T: toàn bộ khách nếu là ngày chốt test cuối, còn lại lấy mẫu EVAL_N."""
-    return data_prep.load_snapshot(T, n=None if T == TEST_DAY else EVAL_N, seed=7)
+    """Tập đánh giá cho ngày chốt T: lấy mẫu EVAL_N khách (có cache trong RAM)."""
+    if T not in _EVAL_CACHE:
+        _EVAL_CACHE[T] = data_prep.load_snapshot(T, n=EVAL_N, seed=7)
+    return _EVAL_CACHE[T]
 
 
 def part_b(df, params) -> None:
@@ -165,7 +176,8 @@ def part_b(df, params) -> None:
 def main() -> None:
     df = build_monthly()
     params = load_params()
-    part_a(df, params)
+    if not (TABLES / "g5c_ablation.csv").exists():
+        part_a(df, params)
     part_b(df, params)
 
 

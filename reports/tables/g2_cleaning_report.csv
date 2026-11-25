@@ -1,8 +1,5 @@
-﻿Bước,Số dòng còn lại,Số dòng bị loại / tách
-1. Dữ liệu gốc,1067371,0
-2. Loại dòng thiếu Customer ID,824364,243007
-3. Loại dòng trùng lặp hoàn toàn,797885,26479
-4. Tách hóa đơn hủy (giữ riêng),779495,18390
-5. Loại Quantity ≤ 0 hoặc Price ≤ 0,779425,70
-6. Loại dòng không phải sản phẩm,776579,2846
-7. Đánh dấu dòng mua bị hủy toàn bộ (loại theo ngày chốt),776579,0
+﻿Bước,Số dòng còn lại,Số dòng gộp / loại
+1. Giao dịch gốc (transactions_train.csv),31788324,0
+"2. Lọc giao dịch hợp lệ (có customer_id, price > 0)",31788324,0
+3. Gộp các món cùng khách trong cùng ngày thành Đơn hàng,9080179,22708145
+4. Số khách hàng có giao dịch mua hợp lệ,1362281,9699

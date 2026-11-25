@@ -1,177 +1,719 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Churn Insight — Dự báo khách hàng rời bỏ</title>
-  <meta name="description" content="Dashboard phân tích và dự báo hành vi rời bỏ của khách hàng thương mại điện tử (Online Retail II)." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ML Playground — Dự báo Churn Khách Hàng H&M</title>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet"/>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --surface2: #293548;
+      --border: #334155; --text: #e2e8f0; --muted: #94a3b8;
+      --accent: #38bdf8; --danger: #f43f5e; --warn: #fbbf24; --ok: #34d399;
+      --lr: #1d4ed8; --dt: #d97706; --rf: #16a34a; --xgb: #dc2626; --knn: #7c3aed;
+      --rfm: #6b7280; --radius: 10px; --shadow: 0 4px 24px rgba(0,0,0,.4);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:'Be Vietnam Pro',sans-serif;display:flex;min-height:100vh}
+    /* ── Sidebar ── */
+    .sidebar{width:240px;min-height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:20px 0;position:fixed;top:0;left:0;z-index:10}
+    .brand{padding:0 20px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+    .brand-logo{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),#818cf8);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0}
+    .brand-name{font-weight:700;font-size:15px;line-height:1.2}
+    .brand-sub{font-size:11px;color:var(--muted)}
+    nav{padding:12px 12px 0}
+    .nav-link{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer;transition:.15s;border:none;background:none;width:100%;text-align:left}
+    .nav-link:hover,.nav-link.active{background:var(--surface2);color:var(--text)}
+    .nav-link.active{color:var(--accent)}
+    .nav-ico{font-size:16px;width:20px;text-align:center}
+    .status-pill{margin:auto 20px 20px;padding:10px 14px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);font-size:12px}
+    .status-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:6px}
+    /* ── Main ── */
+    .main{margin-left:240px;flex:1;padding:28px 32px;max-width:1300px;width:100%}
+    .page{display:none} .page.active{display:block}
+    .page-head{margin-bottom:24px}
+    .page-head h1{font-size:22px;font-weight:700}
+    .page-head p{color:var(--muted);font-size:14px;margin-top:4px}
+    /* ── Cards ── */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+    .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .card-head h2{font-size:16px;font-weight:600}
+    .tag{font-size:11px;background:var(--surface2);border:1px solid var(--border);padding:2px 8px;border-radius:20px;color:var(--muted)}
+    .grid{display:grid;gap:20px}
+    .grid-2{grid-template-columns:repeat(2,1fr)}
+    .grid-3{grid-template-columns:repeat(3,1fr)}
+    .span-2{grid-column:span 2}
+    .span-3{grid-column:span 3}
+    /* ── Metric cards ── */
+    .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center}
+    .kpi-val{font-size:26px;font-weight:700;line-height:1.1}
+    .kpi-label{font-size:12px;color:var(--muted);margin-top:4px}
+    .kpi-sub{font-size:11px;color:var(--accent);margin-top:3px}
+    /* ── Table ── */
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{text-align:left;padding:10px 12px;border-bottom:2px solid var(--border);color:var(--muted);font-weight:600;white-space:nowrap}
+    td{padding:9px 12px;border-bottom:1px solid var(--border)}
+    tr:last-child td{border-bottom:none}
+    tr:hover td{background:var(--surface2)}
+    .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+    .badge-best{background:#065f46;color:#6ee7b7}
+    /* ── Chart ── */
+    .chart-box{position:relative;height:300px}
+    .chart-box.tall{height:380px}
+    /* ── Model buttons ── */
+    .model-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+    .model-btn{padding:8px 18px;border-radius:8px;border:2px solid var(--border);background:var(--surface2);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+    .model-btn:hover{border-color:var(--accent);color:var(--text)}
+    .model-btn.active{color:#fff;border-color:transparent}
+    /* ── Confusion matrix ── */
+    .cm-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;max-width:340px}
+    .cm-cell{border-radius:8px;padding:16px;text-align:center}
+    .cm-cell .cm-val{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace}
+    .cm-cell .cm-label{font-size:11px;color:var(--muted);margin-top:4px}
+    .cm-tp{background:#065f46}  .cm-tn{background:#1e3a5f}
+    .cm-fp{background:#7c2d12}  .cm-fn{background:#78350f}
+    /* ── Params ── */
+    .params-list{display:flex;flex-wrap:wrap;gap:8px}
+    .param-chip{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;font-family:'JetBrains Mono',monospace}
+    /* ── Feature importance bar ── */
+    .fi-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px}
+    .fi-name{width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--muted)}
+    .fi-bar-wrap{flex:1;background:var(--surface2);border-radius:4px;height:14px;overflow:hidden}
+    .fi-bar{height:100%;border-radius:4px;min-width:3px;transition:width .4s}
+    .fi-val{width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+    /* ── Sandbox ── */
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+    .form-group label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+    .input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 12px;font-size:13px;font-family:inherit;outline:none;transition:.15s}
+    .input:focus{border-color:var(--accent)}
+    .btn{padding:9px 18px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
+    .btn-primary{background:var(--accent);color:#0f172a}
+    .btn-primary:hover{background:#7dd3fc}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+    .presets{display:flex;gap:8px;flex-wrap:wrap}
+    .preset-btn{padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:12px;cursor:pointer;transition:.15s}
+    .preset-btn:hover{border-color:var(--accent);color:var(--accent)}
+    /* ── Result card ── */
+    .prob-gauge{text-align:center;padding:20px 0}
+    .prob-circle{width:120px;height:120px;border-radius:50%;border:6px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto 12px;font-weight:700}
+    .prob-pct{font-size:28px;line-height:1}
+    .prob-lbl{font-size:12px;color:var(--muted);margin-top:4px}
+    .risk-high{border-color:var(--danger);color:var(--danger)}
+    .risk-medium{border-color:var(--warn);color:var(--warn)}
+    .risk-low{border-color:var(--ok);color:var(--ok)}
+    .all-preds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .pred-chip{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+    .pred-chip .model-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    /* ── Toast ── */
+    .toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 18px;font-size:13px;opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none;z-index:999}
+    .toast.show{opacity:1;transform:none}
+    /* ── Spinner ── */
+    .spinner{width:20px;height:20px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    /* ── Responsive ── */
+    @media(max-width:900px){
+      .sidebar{width:60px} .brand-name,.brand-sub,.nav-link span:not(.nav-ico),.status-pill{display:none}
+      .main{margin-left:60px} .kpis{grid-template-columns:repeat(3,1fr)} .grid-3{grid-template-columns:1fr}
+    }
+  </style>
 </head>
 <body>
-  <div class="bg-glow"></div>
 
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-logo">CI</div>
-      <div>
-        <div class="brand-name">Churn Insight</div>
-        <div class="brand-sub">Online Retail II</div>
+<!-- ══ SIDEBAR ══════════════════════════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">ML</div>
+    <div>
+      <div class="brand-name">ML Playground</div>
+      <div class="brand-sub">H&M Churn 2018–2020</div>
+    </div>
+  </div>
+  <nav style="padding:12px">
+    <button class="nav-link active" onclick="showPage('benchmark')" id="nav-benchmark">
+      <span class="nav-ico">📊</span> So sánh Mô hình
+    </button>
+    <button class="nav-link" onclick="showPage('detail')" id="nav-detail">
+      <span class="nav-ico">🔍</span> Chi tiết Mô hình
+    </button>
+    <button class="nav-link" onclick="showPage('sandbox')" id="nav-sandbox">
+      <span class="nav-ico">⚗</span> Thử nghiệm Dự báo
+    </button>
+  </nav>
+  <div class="status-pill" id="status-pill" style="margin-top:auto">
+    <span class="status-dot" id="status-dot" style="background:var(--warn)"></span>
+    <span id="status-text">Đang kết nối…</span>
+  </div>
+</aside>
+
+<!-- ══ MAIN ═════════════════════════════════════════════════════════════════ -->
+<main class="main">
+
+  <!-- ── TRANG 1: SO SÁNH TỔNG HỢP ─────────────────────────────────────── -->
+  <section class="page active" id="page-benchmark">
+    <div class="page-head">
+      <h1>📊 So sánh 5 Mô hình Học máy</h1>
+      <p>Đánh giá trên toàn bộ <strong>1.286.752 khách hàng</strong> tập Test (snapshot 2020-06-22) · Ngưỡng quyết định: 0.5 · Cửa sổ churn: 90 ngày</p>
+    </div>
+
+    <!-- KPI tổng hợp -->
+    <div class="kpis" id="kpi-row"></div>
+
+    <div class="grid grid-2">
+      <!-- Bảng so sánh chỉ số -->
+      <div class="card span-2">
+        <div class="card-head">
+          <h2>Bảng Tổng hợp 6 Chỉ số Đánh giá</h2>
+          <span class="tag">Accuracy · Precision · Recall · F1-score · ROC-AUC · Confusion Matrix</span>
+        </div>
+        <div class="table-wrap" id="comparison-table"></div>
+      </div>
+
+      <!-- ROC Curve -->
+      <div class="card span-2">
+        <div class="card-head"><h2>Đường cong ROC – So sánh 5 mô hình</h2><span class="tag">Diện tích lớn hơn = tốt hơn</span></div>
+        <div class="chart-box tall"><canvas id="chart-roc"></canvas></div>
+      </div>
+
+      <!-- Bar chart so sánh chỉ số -->
+      <div class="card span-2">
+        <div class="card-head"><h2>Biểu đồ Cột So sánh Chỉ số</h2><span class="tag">Từng chỉ số trên 5 mô hình</span></div>
+        <div class="chart-box tall"><canvas id="chart-metrics-bar"></canvas></div>
       </div>
     </div>
-    <nav class="nav">
-      <a href="#analytics" class="nav-link" id="nav-analytics" data-page="analytics">
-        <span class="nav-ico">◧</span> Analytics Dashboard
-      </a>
-      <a href="#risk" class="nav-link" id="nav-risk" data-page="risk">
-        <span class="nav-ico">⚠</span> Customer Risk Monitor
-      </a>
-      <a href="#sandbox" class="nav-link" id="nav-sandbox" data-page="sandbox">
-        <span class="nav-ico">⚗</span> Prediction Sandbox
-      </a>
-    </nav>
-    <div class="live-card" id="live-card">
-      <div class="live-row"><span class="live-dot" id="live-dot"></span><span id="live-text">Đang kết nối…</span></div>
-      <div class="live-meta">Phiên bản dữ liệu: <b id="live-version">–</b></div>
-      <div class="live-meta">Nạp lúc: <span id="live-loaded">–</span></div>
-      <div class="live-meta">Mô hình: <span id="live-model">–</span></div>
+  </section>
+
+  <!-- ── TRANG 2: CHI TIẾT MÔ HÌNH ─────────────────────────────────────── -->
+  <section class="page" id="page-detail">
+    <div class="page-head">
+      <h1>🔍 Chi tiết từng Mô hình</h1>
+      <p>Chọn một mô hình để xem kết quả chi tiết: Ma trận nhầm lẫn, tham số tối ưu và tầm quan trọng đặc trưng</p>
     </div>
-  </aside>
 
-  <main class="main">
-    <div class="banner" id="model-banner" hidden></div>
+    <div class="model-tabs" id="model-tabs">
+      <button class="model-btn active" onclick="loadModelDetail('Logistic Regression')" data-model="Logistic Regression" style="border-color:var(--lr);color:var(--lr)">Logistic Regression</button>
+      <button class="model-btn" onclick="loadModelDetail('Decision Tree')" data-model="Decision Tree">Decision Tree</button>
+      <button class="model-btn" onclick="loadModelDetail('Random Forest')" data-model="Random Forest">Random Forest</button>
+      <button class="model-btn" onclick="loadModelDetail('XGBoost')" data-model="XGBoost">XGBoost</button>
+      <button class="model-btn" onclick="loadModelDetail('KNN')" data-model="KNN">KNN</button>
+    </div>
 
-    <!-- ===================================================== ANALYTICS -->
-    <section class="page" id="page-analytics">
-      <header class="page-head">
-        <div>
-          <h1>Tổng quan dữ liệu &amp; churn</h1>
-          <p class="muted" id="ov-sub">–</p>
-        </div>
-      </header>
+    <div id="detail-content">
+      <div style="text-align:center;padding:40px;color:var(--muted)"><div class="spinner"></div> Đang tải…</div>
+    </div>
+  </section>
 
-      <div class="kpis" id="kpis"></div>
+  <!-- ── TRANG 3: SANDBOX ───────────────────────────────────────────────── -->
+  <section class="page" id="page-sandbox">
+    <div class="page-head">
+      <h1>⚗ Thử nghiệm Dự báo Trực tiếp</h1>
+      <p>Nhập thông số hành vi của một khách hàng → Xem kết quả dự báo ngay lập tức</p>
+    </div>
 
-      <div class="grid grid-2">
-        <div class="card span-2">
-          <div class="card-head"><h2>Doanh thu &amp; số hóa đơn theo tháng</h2><span class="tag">trước ngày chốt</span></div>
-          <div class="chart-box tall"><canvas id="chart-monthly"></canvas></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Tỷ lệ churn qua các ngày chốt</h2><span class="tag">cửa sổ 90 ngày</span></div>
-          <div class="chart-box"><canvas id="chart-snapshot"></canvas></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Tỷ lệ churn theo Recency</h2><span class="tag">kiểm định nhãn</span></div>
-          <div class="chart-box"><canvas id="chart-recency"></canvas></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Top quốc gia theo số khách</h2></div>
-          <div class="chart-box"><canvas id="chart-country"></canvas></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Phân phối điểm rủi ro</h2><span class="tag">theo nhãn thật</span></div>
-          <div class="chart-box"><canvas id="chart-proba"></canvas></div>
-        </div>
-        <div class="card span-2">
-          <div class="card-head"><h2>Top sản phẩm theo doanh thu</h2></div>
-          <div class="table-wrap"><table class="table" id="tbl-products"></table></div>
-        </div>
-        <div class="card span-2">
-          <div class="card-head"><h2>Quy trình làm sạch dữ liệu</h2><span class="tag">g2_cleaning_report.csv</span></div>
-          <div class="funnel" id="funnel"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================== RISK MONITOR -->
-    <section class="page" id="page-risk" hidden>
-      <header class="page-head">
-        <div>
-          <h1>Khách hàng có nguy cơ rời bỏ</h1>
-          <p class="muted">Sắp xếp theo xác suất churn dự báo — ưu tiên chăm sóc nhóm rủi ro cao.</p>
-        </div>
-      </header>
-
-      <div class="risk-pills" id="risk-pills"></div>
-
+    <div class="grid grid-2">
+      <!-- Form input -->
       <div class="card">
-        <div class="toolbar">
-          <input id="risk-search" class="input" placeholder="Tìm theo Customer ID…" />
-          <select id="risk-sort" class="input">
-            <option value="churn_proba">Xác suất churn</option>
-            <option value="Recency">Recency</option>
-            <option value="Frequency">Frequency</option>
-            <option value="Monetary">Monetary</option>
-            <option value="CustomerID">Customer ID</option>
-          </select>
-          <button id="risk-order" class="btn ghost" data-order="desc">↓ Giảm dần</button>
+        <div class="card-head">
+          <h2>Thông số khách hàng</h2>
+          <div class="presets">
+            <button class="preset-btn" onclick="fillPreset('loyal')">🟢 Trung thành</button>
+            <button class="preset-btn" onclick="fillPreset('risky')">🟡 Có nguy cơ</button>
+            <button class="preset-btn" onclick="fillPreset('churn')">🔴 Sắp rời bỏ</button>
+          </div>
         </div>
-        <div class="table-wrap"><table class="table hover" id="tbl-customers"></table></div>
-        <div class="pager">
-          <button class="btn ghost" id="pg-prev">‹ Trước</button>
-          <span id="pg-info" class="muted">–</span>
-          <button class="btn ghost" id="pg-next">Sau ›</button>
+
+        <div style="margin-bottom:14px">
+          <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px">Chọn mô hình để dự báo:</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="sandbox-model-select">
+            <button class="preset-btn active" style="border-color:var(--xgb);color:var(--xgb)" data-model="XGBoost" onclick="selectSandboxModel(this)">XGBoost</button>
+            <button class="preset-btn" data-model="Random Forest" onclick="selectSandboxModel(this)">Random Forest</button>
+            <button class="preset-btn" data-model="Logistic Regression" onclick="selectSandboxModel(this)">Logistic Reg.</button>
+            <button class="preset-btn" data-model="Decision Tree" onclick="selectSandboxModel(this)">Decision Tree</button>
+            <button class="preset-btn" data-model="KNN" onclick="selectSandboxModel(this)">KNN</button>
+            <button class="preset-btn" style="border-color:var(--accent);color:var(--accent)" data-model="ALL" onclick="selectSandboxModel(this)">🔀 So sánh tất cả</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Recency (ngày không mua)</label>
+            <input type="number" class="input" id="f-recency" value="45" min="0" max="730"/>
+          </div>
+          <div class="form-group">
+            <label>Frequency (số đơn hàng)</label>
+            <input type="number" class="input" id="f-frequency" value="8" min="1" max="1000"/>
+          </div>
+          <div class="form-group">
+            <label>Monetary (tổng chi tiêu)</label>
+            <input type="number" class="input" id="f-monetary" value="2.5" step="0.1" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Tenure (ngày từ lần mua đầu)</label>
+            <input type="number" class="input" id="f-tenure" value="365" min="0" max="730"/>
+          </div>
+          <div class="form-group">
+            <label>ProductDiversity (loại SP đã mua)</label>
+            <input type="number" class="input" id="f-product-diversity" value="5" min="1" max="200"/>
+          </div>
+          <div class="form-group">
+            <label>OnlineRatio (tỷ lệ mua online)</label>
+            <input type="number" class="input" id="f-online-ratio" value="0.7" step="0.05" min="0" max="1"/>
+          </div>
+          <div class="form-group">
+            <label>Age (tuổi khách hàng)</label>
+            <input type="number" class="input" id="f-age" value="32" min="16" max="99"/>
+          </div>
+          <div class="form-group">
+            <label>ClubStatus (0=Không, 1=Chờ, 2=Active)</label>
+            <select class="input" id="f-club-status">
+              <option value="2" selected>2 – Active Member</option>
+              <option value="1">1 – Pre-create</option>
+              <option value="0">0 – Không / Rời CLB</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>IsOneTimeBuyer</label>
+            <select class="input" id="f-one-time">
+              <option value="0" selected>0 – Không (mua nhiều lần)</option>
+              <option value="1">1 – Có (chỉ mua 1 lần)</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="runPrediction()" style="width:100%">▶ Dự báo ngay</button>
+      </div>
+
+      <!-- Kết quả -->
+      <div class="card" id="sandbox-result">
+        <div class="card-head"><h2>Kết quả Dự báo</h2></div>
+        <div style="text-align:center;color:var(--muted);padding:40px 0;font-size:14px">
+          Nhập thông số và nhấn <strong>Dự báo ngay</strong>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ===================================================== SANDBOX -->
-    <section class="page" id="page-sandbox" hidden>
-      <header class="page-head">
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════ STATE ═══════════════════════════════════
+const MODEL_COLORS = {
+  'Luật RFM':           '#6b7280',
+  'Logistic Regression':'#1d4ed8',
+  'Decision Tree':      '#d97706',
+  'Random Forest':      '#16a34a',
+  'XGBoost':            '#dc2626',
+  'KNN':                '#7c3aed',
+};
+let rocChart = null, barChart = null;
+let currentDetailModel = 'Logistic Regression';
+let sandboxModel = 'XGBoost';
+
+// ══════════════════════════════════ UTILS ═══════════════════════════════════
+const $ = id => document.getElementById(id);
+const fmt = (v, d=4) => typeof v === 'number' ? v.toFixed(d) : v;
+const fmtN = n => n?.toLocaleString('vi-VN') ?? '–';
+
+function toast(msg, ok=true) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.borderColor = ok ? 'var(--ok)' : 'var(--danger)';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  $(`page-${name}`).classList.add('active');
+  $(`nav-${name}`).classList.add('active');
+}
+
+// ══════════════════════════════════ STATUS ══════════════════════════════════
+async function checkStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    $('status-dot').style.background = d.metrics_ready ? 'var(--ok)' : 'var(--warn)';
+    $('status-text').textContent = d.metrics_ready ? `${d.models_available.length} mô hình sẵn` : 'Chưa có kết quả';
+  } catch { $('status-text').textContent = 'Mất kết nối'; $('status-dot').style.background='var(--danger)'; }
+}
+
+// ══════════════════════════════════ TRANG 1: BENCHMARK ══════════════════════
+async function loadBenchmark() {
+  try {
+    const [compRes, rocRes] = await Promise.all([fetch('/api/comparison'), fetch('/api/roc')]);
+    const comp = await compRes.json();
+    const roc  = await rocRes.json();
+    renderKPIs(comp.rows);
+    renderComparisonTable(comp.rows);
+    renderROC(roc.curves);
+    renderMetricsBar(comp.rows);
+  } catch(e) { toast('Lỗi nạp dữ liệu: ' + e.message, false); }
+}
+
+function renderKPIs(rows) {
+  const metrics = ['Accuracy','Precision','Recall','F1','ROC_AUC'];
+  const labels  = ['Accuracy','Precision','Recall','F1-score','ROC-AUC'];
+  // Tìm giá trị cao nhất từng chỉ số (bỏ Luật RFM)
+  const ml = rows.filter(r => r.Model !== 'Luật RFM');
+  const html = metrics.map((m, i) => {
+    const best = ml.reduce((a,b) => a[m] > b[m] ? a : b);
+    return `<div class="kpi">
+      <div class="kpi-val" style="color:${MODEL_COLORS[best.Model] || 'var(--accent)'}">${fmt(best[m])}</div>
+      <div class="kpi-label">${labels[i]} tốt nhất</div>
+      <div class="kpi-sub">${best.Model}</div>
+    </div>`;
+  }).join('');
+  $('kpi-row').innerHTML = html;
+}
+
+function renderComparisonTable(rows) {
+  const cols = ['Accuracy','Precision','Recall','F1','ROC_AUC'];
+  const best = {};
+  cols.forEach(c => {
+    const ml = rows.filter(r => r.Model !== 'Luật RFM');
+    best[c] = Math.max(...ml.map(r => r[c]));
+  });
+  let html = `<table><thead><tr>
+    <th>Mô hình</th>${cols.map(c => `<th>${c === 'ROC_AUC' ? 'ROC-AUC' : c}</th>`).join('')}
+    <th>TP</th><th>TN</th><th>FP</th><th>FN</th>
+  </tr></thead><tbody>`;
+  rows.forEach(r => {
+    const isRfm = r.Model === 'Luật RFM';
+    html += `<tr>
+      <td style="font-weight:600">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${MODEL_COLORS[r.Model]||'#6b7280'};margin-right:7px"></span>
+        ${r.Model}
+      </td>`;
+    cols.forEach(c => {
+      const isBest = !isRfm && r[c] === best[c];
+      html += `<td>${isBest ? `<span class="badge badge-best">${fmt(r[c])}</span>` : fmt(r[c])}</td>`;
+    });
+    html += `<td style="font-family:monospace;font-size:12px">${fmtN(r.TP)}</td>
+             <td style="font-family:monospace;font-size:12px">${fmtN(r.TN)}</td>
+             <td style="font-family:monospace;font-size:12px;color:var(--warn)">${fmtN(r.FP)}</td>
+             <td style="font-family:monospace;font-size:12px;color:var(--danger)">${fmtN(r.FN)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  $('comparison-table').innerHTML = html;
+}
+
+function renderROC(curves) {
+  if (rocChart) rocChart.destroy();
+  const ctx = $('chart-roc').getContext('2d');
+  rocChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: curves.map(c => ({
+        label: `${c.name} (AUC=${c.auc})`,
+        data: c.fpr.map((x, i) => ({x, y: c.tpr[i]})),
+        borderColor: c.color, backgroundColor: 'transparent',
+        borderWidth: 2.5, pointRadius: 0, tension: 0.1,
+      })).concat([{
+        label: 'Random (AUC=0.5)', data: [{x:0,y:0},{x:1,y:1}],
+        borderColor:'#475569', borderDash:[6,4], borderWidth:1.5, pointRadius:0,
+      }]),
+    },
+    options: {
+      parsing: false, responsive: true, maintainAspectRatio: false,
+      animation: false,
+      scales: {
+        x: {type:'linear', min:0, max:1, title:{display:true, text:'False Positive Rate', color:'#94a3b8'}, grid:{color:'#1e293b'}, ticks:{color:'#94a3b8'}},
+        y: {type:'linear', min:0, max:1, title:{display:true, text:'True Positive Rate', color:'#94a3b8'}, grid:{color:'#1e293b'}, ticks:{color:'#94a3b8'}},
+      },
+      plugins: {
+        legend:{position:'bottom', labels:{color:'#e2e8f0', boxWidth:14, padding:14}},
+        title:{display:true, text:'ROC Curve – Đường cong tỷ lệ True/False Positive', color:'#e2e8f0', font:{size:14}},
+      },
+    },
+  });
+}
+
+function renderMetricsBar(rows) {
+  if (barChart) barChart.destroy();
+  const metrics = ['Accuracy','Precision','Recall','F1','ROC_AUC'];
+  const labels  = ['Accuracy','Precision','Recall','F1-score','ROC-AUC'];
+  const ctx = $('chart-metrics-bar').getContext('2d');
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: rows.map(r => ({
+        label: r.Model,
+        data: metrics.map(m => r[m]),
+        backgroundColor: (MODEL_COLORS[r.Model] || '#6b7280') + 'cc',
+        borderColor: MODEL_COLORS[r.Model] || '#6b7280',
+        borderWidth: 1.5,
+        borderRadius: 4,
+      })),
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: {grid:{color:'#1e293b'}, ticks:{color:'#94a3b8'}},
+        y: {min:0.6, max:1, grid:{color:'#1e293b'}, ticks:{color:'#94a3b8'}},
+      },
+      plugins: {
+        legend:{position:'bottom', labels:{color:'#e2e8f0', boxWidth:12, padding:12}},
+        title:{display:true, text:'So sánh Chỉ số Đánh giá giữa 5 Mô hình', color:'#e2e8f0', font:{size:14}},
+      },
+    },
+  });
+}
+
+// ══════════════════════════════════ TRANG 2: CHI TIẾT ═══════════════════════
+async function loadModelDetail(name) {
+  currentDetailModel = name;
+  document.querySelectorAll('#model-tabs .model-btn').forEach(b => {
+    const isActive = b.dataset.model === name;
+    b.classList.toggle('active', isActive);
+    if (isActive) {
+      b.style.background = MODEL_COLORS[name] || 'var(--accent)';
+      b.style.color = '#fff';
+      b.style.borderColor = 'transparent';
+    } else {
+      b.style.background = '';
+      b.style.color = '';
+      b.style.borderColor = '';
+    }
+  });
+
+  $('detail-content').innerHTML = '<div style="text-align:center;padding:40px"><div class="spinner"></div> Đang tải…</div>';
+  try {
+    const r = await fetch(`/api/model/${encodeURIComponent(name)}`);
+    const d = await r.json();
+    renderModelDetail(d);
+  } catch(e) { $('detail-content').innerHTML = `<p style="color:var(--danger)">Lỗi: ${e.message}</p>`; }
+}
+
+function renderModelDetail(d) {
+  const m = d.metrics;
+  const c = d.confusion;
+  const color = d.color;
+  const total = c.TP + c.TN + c.FP + c.FN;
+
+  // Params
+  const paramsHtml = Object.keys(d.best_params).length
+    ? Object.entries(d.best_params).map(([k,v]) => `<span class="param-chip"><b>${k}</b> = ${v === null ? 'None' : v}</span>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">Tham số mặc định (không có lưới tìm kiếm)</span>';
+
+  // Feature importance
+  const fiHtml = d.feature_importance.length ? d.feature_importance.map(fi => {
+    const pct = (fi.importance / d.feature_importance[0].importance * 100).toFixed(1);
+    return `<div class="fi-row">
+      <div class="fi-name" title="${fi.feature}">${fi.feature}</div>
+      <div class="fi-bar-wrap"><div class="fi-bar" style="width:${pct}%;background:${color}80"></div></div>
+      <div class="fi-val">${fi.importance.toFixed(5)}</div>
+    </div>`;
+  }).join('') : '<p style="color:var(--muted);font-size:13px">Mô hình này không cung cấp tầm quan trọng đặc trưng.</p>';
+
+  $('detail-content').innerHTML = `
+  <div class="grid grid-2">
+    <!-- Chỉ số đánh giá -->
+    <div class="card">
+      <div class="card-head"><h2 style="color:${color}">${d.name}</h2><span class="tag">${fmtN(d.n_test)} khách test · base rate ${(d.base_rate*100).toFixed(1)}%</span></div>
+      <div class="kpis" style="grid-template-columns:repeat(5,1fr)">
+        ${['Accuracy','Precision','Recall','F1','ROC_AUC'].map((k,i) =>
+          `<div class="kpi"><div class="kpi-val" style="color:${color}">${fmt(m[k])}</div><div class="kpi-label">${['Accuracy','Precision','Recall','F1-score','ROC-AUC'][i]}</div></div>`
+        ).join('')}
+      </div>
+      <div style="margin-top:16px">
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Tham số tối ưu (chọn theo F1 trên tập Validation):</p>
+        <div class="params-list">${paramsHtml}</div>
+      </div>
+    </div>
+
+    <!-- Ma trận nhầm lẫn -->
+    <div class="card">
+      <div class="card-head"><h2>Ma trận Nhầm lẫn</h2><span class="tag">Ngưỡng = 0.5</span></div>
+      <div style="display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap">
         <div>
-          <h1>Thử nghiệm dự báo</h1>
-          <p class="muted">Nhập hành vi giao dịch của một khách hàng giả định — kết quả cập nhật ngay khi thay đổi.</p>
-        </div>
-      </header>
-
-      <div class="grid grid-2">
-        <div class="card">
-          <div class="card-head"><h2>Thông số khách hàng</h2>
-            <div class="presets">
-              <button class="btn chip" id="preset-loyal" data-preset="loyal">Trung thành</button>
-              <button class="btn chip" id="preset-risky" data-preset="risky">Có nguy cơ</button>
-              <button class="btn chip" id="preset-new" data-preset="once">Mua 1 lần</button>
-            </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;text-align:center">← Nhãn Dự báo →</div>
+          <div style="display:flex;gap:4px;margin-bottom:4px">
+            <div style="width:50px"></div>
+            <div style="flex:1;text-align:center;font-size:12px;color:var(--muted)">Active (0)</div>
+            <div style="flex:1;text-align:center;font-size:12px;color:var(--muted)">Churn (1)</div>
           </div>
-          <form id="sandbox-form" class="form"></form>
-        </div>
-        <div class="card result-card">
-          <div class="card-head"><h2>Kết quả dự báo</h2></div>
-          <div class="gauge-wrap">
-            <svg viewBox="0 0 200 120" class="gauge">
-              <defs>
-                <linearGradient id="gauge-grad" x1="0" x2="1">
-                  <stop offset="0%" stop-color="#34d399" />
-                  <stop offset="50%" stop-color="#fbbf24" />
-                  <stop offset="100%" stop-color="#f43f5e" />
-                </linearGradient>
-              </defs>
-              <path d="M20 100 A80 80 0 0 1 180 100" class="gauge-bg" />
-              <path d="M20 100 A80 80 0 0 1 180 100" class="gauge-fg" id="gauge-fg" />
-            </svg>
-            <div class="gauge-value" id="gauge-value">–</div>
-            <div class="gauge-label" id="gauge-label">–</div>
+          <div style="display:flex;gap:4px;margin-bottom:4px">
+            <div style="width:50px;display:flex;align-items:center;font-size:12px;color:var(--muted)">Active</div>
+            <div class="cm-cell cm-tn" style="flex:1"><div class="cm-val">${fmtN(c.TN)}</div><div class="cm-label">TN ✓</div></div>
+            <div class="cm-cell cm-fp" style="flex:1"><div class="cm-val">${fmtN(c.FP)}</div><div class="cm-label">FP (Báo giả)</div></div>
           </div>
-          <h3 class="sub-h">Đặc trưng tác động mạnh nhất</h3>
-          <div id="sandbox-explain" class="explain"></div>
-          <p class="hint">Đóng góp = hệ số hồi quy logistic × giá trị đã chuẩn hóa. Đỏ: đẩy về churn · Xanh: giữ chân.</p>
+          <div style="display:flex;gap:4px">
+            <div style="width:50px;display:flex;align-items:center;font-size:12px;color:var(--muted)">Churn</div>
+            <div class="cm-cell cm-fn" style="flex:1"><div class="cm-val">${fmtN(c.FN)}</div><div class="cm-label">FN (Bỏ sót)</div></div>
+            <div class="cm-cell cm-tp" style="flex:1"><div class="cm-val">${fmtN(c.TP)}</div><div class="cm-label">TP ✓</div></div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Phân tích ý nghĩa kinh doanh:</p>
+          <div style="font-size:13px;line-height:1.9">
+            <p>✅ <b>Đúng (TP + TN):</b> ${fmtN(c.TP + c.TN)} / ${fmtN(total)} = ${((c.TP+c.TN)/total*100).toFixed(1)}%</p>
+            <p>⚠️ <b>Báo động giả (FP):</b> ${fmtN(c.FP)} khách → Tốn tiền voucher lãng phí</p>
+            <p>🔴 <b>Bỏ sót churn (FN):</b> ${fmtN(c.FN)} khách → Mất khách vĩnh viễn</p>
+          </div>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
 
-  <!-- Chi tiết khách hàng -->
-  <div class="drawer-mask" id="drawer-mask" hidden></div>
-  <aside class="drawer" id="drawer" aria-hidden="true">
-    <button class="drawer-close" id="drawer-close" aria-label="Đóng">×</button>
-    <div id="drawer-body"></div>
-  </aside>
+    <!-- Tầm quan trọng đặc trưng -->
+    <div class="card span-2">
+      <div class="card-head"><h2>Tầm quan trọng Đặc trưng (Top 15)</h2><span class="tag">Feature Importance</span></div>
+      <div>${fiHtml}</div>
+    </div>
+  </div>`;
+}
 
-  <div class="toast" id="toast"></div>
+// ══════════════════════════════════ TRANG 3: SANDBOX ════════════════════════
+const PRESETS = {
+  loyal: {recency:12, frequency:25, monetary:8.5, tenure:600, productDiversity:12, onlineRatio:0.8, age:28, clubStatus:2, isOneTB:0},
+  risky: {recency:72, frequency:4,  monetary:1.2, tenure:280, productDiversity:3,  onlineRatio:0.5, age:42, clubStatus:1, isOneTB:0},
+  churn: {recency:200, frequency:1, monetary:0.3, tenure:210, productDiversity:1,  onlineRatio:0.3, age:55, clubStatus:0, isOneTB:1},
+};
 
-  <script src="/static/app.js"></script>
+function fillPreset(type) {
+  const p = PRESETS[type];
+  $('f-recency').value = p.recency; $('f-frequency').value = p.frequency;
+  $('f-monetary').value = p.monetary; $('f-tenure').value = p.tenure;
+  $('f-product-diversity').value = p.productDiversity; $('f-online-ratio').value = p.onlineRatio;
+  $('f-age').value = p.age; $('f-club-status').value = p.clubStatus;
+  $('f-one-time').value = p.isOneTB;
+}
+
+function selectSandboxModel(btn) {
+  document.querySelectorAll('#sandbox-model-select button').forEach(b => {
+    b.style.borderColor = ''; b.style.color = ''; b.classList.remove('active');
+  });
+  btn.classList.add('active');
+  btn.style.borderColor = 'var(--accent)'; btn.style.color = 'var(--accent)';
+  sandboxModel = btn.dataset.model;
+}
+
+function getInputs() {
+  return {
+    model_name: sandboxModel === 'ALL' ? 'XGBoost' : sandboxModel,
+    recency: parseFloat($('f-recency').value),
+    frequency: parseFloat($('f-frequency').value),
+    monetary: parseFloat($('f-monetary').value),
+    tenure: parseFloat($('f-tenure').value),
+    product_diversity: parseFloat($('f-product-diversity').value),
+    online_ratio: parseFloat($('f-online-ratio').value),
+    age: parseFloat($('f-age').value),
+    club_status: parseInt($('f-club-status').value),
+    is_one_time_buyer: parseInt($('f-one-time').value),
+  };
+}
+
+async function runPrediction() {
+  const inp = getInputs();
+  const resultEl = $('sandbox-result');
+  resultEl.innerHTML = '<div style="text-align:center;padding:40px"><div class="spinner"></div> Đang dự báo…</div>';
+
+  try {
+    if (sandboxModel === 'ALL') {
+      const r = await fetch('/api/predict_all', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(inp),
+      });
+      const data = await r.json();
+      renderAllPredictions(data.predictions);
+    } else {
+      const r = await fetch('/api/predict', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(inp),
+      });
+      const data = await r.json();
+      renderSinglePrediction(data);
+    }
+  } catch(e) {
+    resultEl.innerHTML = `<p style="color:var(--danger)">Lỗi: ${e.message}</p>`;
+    toast('Lỗi dự báo: ' + e.message, false);
+  }
+}
+
+function riskClass(risk) {
+  return risk === 'high' ? 'risk-high' : risk === 'medium' ? 'risk-medium' : 'risk-low';
+}
+
+function renderSinglePrediction(d) {
+  const pct = (d.churn_proba * 100).toFixed(1);
+  const riskColor = d.risk === 'high' ? 'var(--danger)' : d.risk === 'medium' ? 'var(--warn)' : 'var(--ok)';
+  const riskLabel = d.risk === 'high' ? '🔴 Rủi ro CAO' : d.risk === 'medium' ? '🟡 Rủi ro TRUNG BÌNH' : '🟢 An toàn';
+
+  const fiHtml = d.top_features.length ? d.top_features.map(f => {
+    const val = f.contribution !== undefined ? f.contribution : f.importance;
+    const pctBar = Math.min(Math.abs(val) / (Math.abs(d.top_features[0].contribution || d.top_features[0].importance) + 1e-9) * 100, 100);
+    const color = val > 0 ? 'var(--danger)' : 'var(--ok)';
+    return `<div class="fi-row">
+      <div class="fi-name" title="${f.feature}">${f.feature}</div>
+      <div class="fi-bar-wrap"><div class="fi-bar" style="width:${pctBar}%;background:${color}"></div></div>
+      <div class="fi-val" style="color:${color}">${val > 0 ? '+' : ''}${(val||0).toFixed(4)}</div>
+    </div>`;
+  }).join('') : '<p style="color:var(--muted);font-size:13px">Không có dữ liệu tầm quan trọng.</p>';
+
+  $('sandbox-result').innerHTML = `
+    <div class="card-head"><h2>Kết quả: ${d.model_name}</h2></div>
+    <div class="prob-gauge">
+      <div class="prob-circle ${riskClass(d.risk)}" style="border-color:${riskColor}">
+        <div class="prob-pct" style="color:${riskColor}">${pct}%</div>
+        <div class="prob-lbl">Xác suất Churn</div>
+      </div>
+      <div style="font-size:18px;font-weight:700;color:${riskColor}">${riskLabel}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:6px">
+        Dự báo: <strong style="color:${d.prediction?'var(--danger)':'var(--ok)'}">${d.prediction ? '🔴 Rời bỏ (Churn)' : '🟢 Ở lại (Active)'}</strong>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Đặc trưng ảnh hưởng mạnh nhất đến kết quả:</p>
+      ${fiHtml}
+    </div>`;
+}
+
+function renderAllPredictions(preds) {
+  const valid = preds.filter(p => !p.error);
+  const html = valid.map(p => {
+    const pct = (p.churn_proba * 100).toFixed(1);
+    const riskColor = p.risk === 'high' ? 'var(--danger)' : p.risk === 'medium' ? 'var(--warn)' : 'var(--ok)';
+    return `<div class="pred-chip">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="model-dot" style="background:${MODEL_COLORS[p.model_name]||'#6b7280'}"></div>
+        <span style="font-weight:600;font-size:12px">${p.model_name}</span>
+      </div>
+      <div>
+        <span style="font-weight:700;color:${riskColor}">${pct}%</span>
+        <span style="font-size:11px;color:var(--muted);margin-left:4px">${p.prediction ? '🔴' : '🟢'}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  const agree = valid.every(p => p.prediction === valid[0].prediction);
+  const avg = valid.reduce((s,p) => s+p.churn_proba, 0) / valid.length;
+
+  $('sandbox-result').innerHTML = `
+    <div class="card-head"><h2>So sánh tất cả 5 mô hình</h2></div>
+    <div class="prob-gauge">
+      <div class="prob-circle" style="border-color:${avg>=0.7?'var(--danger)':avg>=0.4?'var(--warn)':'var(--ok)'}">
+        <div class="prob-pct" style="color:${avg>=0.7?'var(--danger)':avg>=0.4?'var(--warn)':'var(--ok)'}">${(avg*100).toFixed(1)}%</div>
+        <div class="prob-lbl">Xác suất TB</div>
+      </div>
+      <div style="font-size:13px;color:var(--muted)">
+        ${agree ? `✅ Các mô hình <strong>đồng thuận</strong>: ${valid[0].prediction?'🔴 Rời bỏ':'🟢 Ở lại'}` : '⚠️ Các mô hình <strong>không đồng thuận</strong> với nhau'}
+      </div>
+    </div>
+    <div class="all-preds">${html}</div>`;
+}
+
+// ══════════════════════════════════ KHỞI TẠO ════════════════════════════════
+(async function init() {
+  await checkStatus();
+  loadBenchmark();
+  // Load model detail trang 2 khi chuyển sang
+  loadModelDetail('Logistic Regression');
+})();
+</script>
 </body>
 </html>

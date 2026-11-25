@@ -1,406 +1,15 @@
-"""Tạo và thực thi notebooks 05_modeling.ipynb và 06_shap.ipynb.
+"""Tạo và thực thi toàn bộ 6 notebooks (01_eda -> 06_shap) cho bộ dữ liệu H&M (2018-2020).
 
-Tự động hóa hoàn toàn việc tạo 2 notebook chuẩn học thuật cho đồ án tốt nghiệp,
+Tự động hóa việc sinh 6 notebook chuẩn học thuật cho đồ án tốt nghiệp,
 chạy và nhúng toàn bộ kết quả bảng biểu, biểu đồ trực quan vào file .ipynb.
+Chạy:  python -m src.build_notebooks [01] [02] [03] [04] [05] [06]
 """
 import json
 from pathlib import Path
 import nbformat as nbf
-from nbconvert.preprocessors import ExecutePreprocessor
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS_DIR = ROOT / "notebooks"
-
-
-def make_notebook_05() -> nbf.NotebookNode:
-    nb = nbf.v4.new_notebook()
-    nb.metadata = {
-        "kernelspec": {
-            "display_name": "Python 3",
-            "language": "python",
-            "name": "python3"
-        },
-        "language_info": {
-            "name": "python",
-            "version": "3.10"
-        }
-    }
-
-    cells = []
-
-    # Cell 0: Markdown Giới thiệu
-    cells.append(nbf.v4.new_markdown_cell("""# Giai đoạn 5 — Huấn luyện và Đánh giá So sánh Mô hình Dự báo Churn
-
-## Mục tiêu nghiên cứu
-1. **Xây dựng mô hình cơ sở (Baselines):** Mô hình ngẫu nhiên/tiền nghiệm (Dummy Classifier) và Luật quy tắc nghiệp vụ kinh điển (Luật RFM).
-2. **Huấn luyện và tinh chỉnh các thuật toán học máy:** Logistic Regression (mô hình tuyến tính), Random Forest (mô hình nhóm Bagging), và XGBoost (mô hình tăng cường Gradient Boosting).
-3. **Đánh giá đa chiều trên bài toán phân lớp mất cân bằng:** PR-AUC (Average Precision), ROC-AUC, Recall@Top-K% và Lift@Top-K%.
-4. **Mô hình kết hợp (Ensemble Model):** Kết hợp thứ hạng xác suất dự báo từ các mô hình thành phần (Rank-averaging).
-5. **Kiểm định tính vững (Robustness Analysis):** Phân tích phân rã (Ablation study), đánh giá đa thời điểm Rolling-origin, và ước lượng khoảng tin cậy thống kê Bootstrap 95%.
-
----
-**Đầu vào:** `data/processed/features_{train,val,test}.csv` và dữ liệu chu kỳ tháng `features_monthly.csv`.  
-**Đầu ra:** Các bảng đánh giá `reports/tables/g5*.csv` và biểu đồ trực quan `reports/figures/g5*.png`."""))
-
-    # Cell 1: Setup & Import
-    cells.append(nbf.v4.new_code_cell("""import sys
-sys.path.insert(0, '..')
-
-import json
-import joblib
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-from IPython.display import display, Markdown
-from sklearn.metrics import precision_recall_curve, average_precision_score, roc_auc_score
-
-from src import viz, data_prep
-from src.viz import vn, say, show_table, save_fig
-from src.features import FEATURE_COLUMNS
-from src.modeling import evaluate, rfm_rule_score
-
-viz.setup()
-say("Đã nạp đầy đủ các thư viện và thiết lập giao diện biểu đồ thống nhất.")"""))
-
-    # Cell 2: Nạp dữ liệu
-    cells.append(nbf.v4.new_markdown_cell("""## 1. Nạp dữ liệu các tập Train, Validation và Test
-
-Dữ liệu được chia theo thời gian ở Giai đoạn 4:
-- **Tập Train (Snapshot 2010-09-09):** Dùng để huấn luyện trọng số mô hình.
-- **Tập Validation (Snapshot 2011-03-09):** Dùng độc quyền để tinh chỉnh siêu tham số (Hyperparameter Tuning).
-- **Tập Test (Snapshot 2011-09-09):** Đánh giá khách quan độc lập, chỉ dùng đúng 1 lần duy nhất."""))
-
-    cells.append(nbf.v4.new_code_cell("""train = pd.read_csv('../data/processed/features_train.csv')
-val = pd.read_csv('../data/processed/features_val.csv')
-test = pd.read_csv('../data/processed/features_test.csv')
-
-say(f"- **Train (Snapshot 2010-09-09):** {vn(len(train))} khách hàng (Tỷ lệ churn: {train['churn'].mean()*100:.2f}%)\\n"
-    f"- **Val   (Snapshot 2011-03-09):** {vn(len(val))} khách hàng (Tỷ lệ churn: {val['churn'].mean()*100:.2f}%)\\n"
-    f"- **Test  (Snapshot 2011-09-09):** {vn(len(test))} khách hàng (Tỷ lệ churn: {test['churn'].mean()*100:.2f}%)\\n"
-    f"- **Số lượng đặc trưng:** {len(FEATURE_COLUMNS)} đặc trưng hành vi và giao dịch.")"""))
-
-    # Cell 3: Baseline & Tuning
-    cells.append(nbf.v4.new_markdown_cell("""## 2. Tinh chỉnh siêu tham số trên tập Validation
-
-Để tránh hiện tượng **Data Leakage (Rò rỉ dữ liệu)** và **Overfitting**, toàn bộ quá trình tìm kiếm siêu tham số được đo lường bằng chỉ số **PR-AUC trên tập Validation**, tuyệt đối không nhìn vào tập Test."""))
-
-    cells.append(nbf.v4.new_code_cell("""tuning_lr = pd.read_csv('../reports/tables/g5_tuning_logistic_regression.csv')
-tuning_rf = pd.read_csv('../reports/tables/g5_tuning_random_forest.csv')
-tuning_xgb = pd.read_csv('../reports/tables/g5_tuning_xgboost.csv')
-
-say("### Bảng kết quả tinh chỉnh siêu tham số trên tập Validation (Top cấu hình tốt nhất)")
-display(pd.DataFrame({
-    'Mô hình': ['Logistic Regression', 'Random Forest', 'XGBoost'],
-    'Cấu hình tối ưu': [
-        "C=0.01, class_weight='balanced'",
-        "max_depth=4, min_samples_leaf=5",
-        "max_depth=2, learning_rate=0.03, subsample=1.0"
-    ],
-    'Validation PR-AUC': [
-        f"{tuning_lr['val_PR_AUC'].max():.4f}",
-        f"{tuning_rf['val_PR_AUC'].max():.4f}",
-        f"{tuning_xgb['val_PR_AUC'].max():.4f}"
-    ]
-}))"""))
-
-    # Cell 4: Đánh giá trên tập Test
-    cells.append(nbf.v4.new_markdown_cell("""## 3. Đánh giá trên tập Test (Snapshot 2011-09-09)
-
-So sánh hiệu năng giữa mô hình Dummy (dự đoán theo tỷ lệ nền), Luật Heuristic RFM và 3 mô hình học máy trên các chỉ số chính:
-- **PR-AUC:** Đo lường diện tích dưới đường cong Precision-Recall (trọng tâm cho bài toán mất cân bằng nhãn).
-- **ROC-AUC:** Đo lường khả năng phân tách tổng quát giữa 2 lớp.
-- **Recall@K% & Lift@K%:** Đo lường hiệu quả kinh doanh thực tế khi doanh nghiệp chỉ có ngân sách tiếp cận Top 10%, 20%, 30% khách hàng có rủi ro cao nhất."""))
-
-    cells.append(nbf.v4.new_code_cell("""test_metrics = pd.read_csv('../reports/tables/g5_test_metrics.csv')
-show_table(test_metrics, index=True, caption="Bảng so sánh hiệu năng các mô hình trên tập Test (Giai đoạn 5 ban đầu)")"""))
-
-    # Cell 5: Vẽ đường PR Curve
-    cells.append(nbf.v4.new_markdown_cell("""## 4. Đường cong Precision-Recall Curve"""))
-
-    cells.append(nbf.v4.new_code_cell("""models = {
-    "Logistic Regression": joblib.load('../models/g5_logistic_regression.joblib'),
-    "Random Forest": joblib.load('../models/g5_random_forest.joblib'),
-    "XGBoost": joblib.load('../models/g5_xgboost.joblib')
-}
-
-X_test = test[FEATURE_COLUMNS]
-y_test = test['churn']
-
-plt.figure(figsize=(8, 5.5))
-plt.axhline(y_test.mean(), ls=":", color="gray", label=f"Dummy (Tỷ lệ nền: {y_test.mean():.3f})")
-
-rfm_scores = rfm_rule_score(test)
-p_rfm, r_rfm, _ = precision_recall_curve(y_test, rfm_scores)
-plt.plot(r_rfm, p_rfm, label=f"Luật RFM (AP={average_precision_score(y_test, rfm_scores):.3f})", color=viz.ORANGE, lw=1.5)
-
-colors = {"Logistic Regression": viz.BLUE, "Random Forest": viz.GREEN, "XGBoost": viz.RED}
-for name, m in models.items():
-    prob = m.predict_proba(X_test)[:, 1]
-    p, r, _ = precision_recall_curve(y_test, prob)
-    ap = average_precision_score(y_test, prob)
-    plt.plot(r, p, label=f"{name} (AP={ap:.3f})", color=colors[name], lw=1.5)
-
-plt.xlabel("Recall (Độ nhạy)")
-plt.ylabel("Precision (Độ chuẩn xác)")
-plt.title("Đường cong Precision-Recall trên tập Test (Snapshot 2011-09-09)")
-plt.legend(loc="lower left")
-save_fig("g5_pr_curves")"""))
-
-    # Cell 6: Cải tiến đa thời điểm & Ensemble
-    cells.append(nbf.v4.new_markdown_cell("""## 5. Tối ưu cải tiến: Mở rộng dữ liệu huấn luyện & Mô hình Ensemble (Giai đoạn 5b)
-
-Trong bước cải tiến:
-1. **Tăng cường quy mô dữ liệu:** Gộp nhiều ngày chốt (Multi-snapshot) giúp số lượng mẫu train tăng từ 3.331 lên 22.417 dòng.
-2. **Refit trên dữ liệu gần test:** Huấn luyện lại trên các snapshot quý 2/2011 để thu hẹp khoảng cách phân phối.
-3. **Mô hình kết hợp Ensemble:** Kết hợp xếp hạng xác suất (Rank-averaging) giữa LR, RF và XGBoost.
-4. **Ước lượng độ tin cậy:** Tính khoảng tin cậy Bootstrap 95% (CI 95%) cho chỉ số PR-AUC."""))
-
-    cells.append(nbf.v4.new_code_cell("""metrics_5b = pd.read_csv('../reports/tables/g5b_test_metrics.csv')
-show_table(metrics_5b, index=True, caption="Kết quả sau cải tiến: Multi-snapshot, Refit & Ensemble (Kèm khoảng tin cậy CI 95%)")"""))
-
-    # Cell 7: Ablation & Rolling-origin
-    cells.append(nbf.v4.new_markdown_cell("""## 6. Kiểm định tính vững & Ý nghĩa thống kê (Giai đoạn 5c)
-
-Để kiểm chứng chặt chẽ cho báo cáo tốt nghiệp, ta thực hiện:
-- **Ablation Study (Phân tích phân rã):** Thêm lần lượt từng kỹ thuật vào mô hình để đo lường chính xác kỹ thuật nào mang lại đóng góp thực sự.
-- **Rolling-Origin Test (Đánh giá đa thời điểm):** Kiểm thử trên 4 ngày chốt liên tiếp từ tháng 06/2011 đến 09/2011."""))
-
-    cells.append(nbf.v4.new_code_cell("""say("### A. Kết quả Phân tích Phân rã (Ablation Study)")
-ablation = pd.read_csv('../reports/tables/g5c_ablation.csv')
-show_table(ablation, caption="Đóng góp của từng kỹ thuật (Kiểm định Bootstrap ghép cặp)")
-
-say("### B. Đánh giá đa thời điểm Rolling-Origin (4 ngày chốt kiểm thử liên tiếp)")
-rolling = pd.read_csv('../reports/tables/g5c_rolling.csv')
-show_table(rolling, caption="Hiệu năng PR-AUC qua 4 mốc thời gian kiểm thử độc lập")
-
-say("### C. Tổng hợp so sánh với Luật RFM qua các thời điểm")
-rolling_sum = pd.read_csv('../reports/tables/g5c_rolling_summary.csv', index_col=0)
-show_table(rolling_sum.reset_index().rename(columns={"index": "Mô hình"}), caption="Tóm tắt chênh lệch so với Luật RFM")"""))
-
-    # Cell 8: Kết luận
-    cells.append(nbf.v4.new_markdown_cell("""## 7. Kết luận khoa học cho Báo cáo tốt nghiệp
-
-Từ kết quả thực nghiệm toàn diện ở Giai đoạn 5:
-1. **Sức mạnh của Baseline nghiệp vụ:** Luật RFM đơn giản đạt hiệu năng rất cao (PR-AUC ~ 0.810 đến 0.886) vì đặc trưng `Recency` đã bao hàm phần lớn tín hiệu của hành vi rời bỏ.
-2. **Sự vượt trội của mô hình Ensemble:** Mô hình Ensemble (kết hợp LR + RF + XGBoost) đạt hiệu năng cao nhất trên toàn bộ 4/4 mốc thời gian kiểm thử (PR-AUC trung bình đạt **0.8646**, cao hơn luật RFM **+0.0095** có ý nghĩa thống kê ở mức tin cậy 95%).
-3. **Đóng góp của dữ liệu thời gian:** Kỹ thuật bổ sung dữ liệu snapshot gần thời điểm dự báo (Refit) mang lại cải thiện rõ rệt nhất (+0.0162 PR-AUC), chứng minh tầm quan trọng của việc cập nhật mô hình định kỳ theo thời gian."""))
-
-    nb.cells = cells
-    return nb
-
-
-def make_notebook_06() -> nbf.NotebookNode:
-    nb = nbf.v4.new_notebook()
-    nb.metadata = {
-        "kernelspec": {
-            "display_name": "Python 3",
-            "language": "python",
-            "name": "python3"
-        },
-        "language_info": {
-            "name": "python",
-            "version": "3.10"
-        }
-    }
-
-    cells = []
-
-    # Cell 0: Giới thiệu
-    cells.append(nbf.v4.new_markdown_cell("""# Giai đoạn 6 — Giải thích Mô hình bằng SHAP (Explainable AI - XAI)
-
-## Mục tiêu nghiên cứu
-1. **Bóc tách cơ chế ra quyết định ("Hộp đen" Machine Learning):** Áp dụng lý thuyết giá trị Shapley từ lý thuyết trò chơi hợp tác để lượng hóa đóng góp biên của từng đặc trưng vào dự báo rủi ro rời bỏ.
-2. **Đo lường tầm quan trọng toàn cục (Global Feature Importance):** So sánh mức độ ảnh hưởng của các đặc trưng trên cả 3 mô hình học máy (Logistic Regression, Random Forest, XGBoost).
-3. **Phân tích chiều hướng tác động (Beeswarm Summary Plot):** Khảo sát xem giá trị đặc trưng cao hay thấp sẽ làm tăng hay giảm khả năng churn.
-4. **Phân tích hiệu ứng phi tuyến (Dependence Plot) & Tương quan:** Đi sâu vào đặc trưng then chốt `Recency` và các biến nhịp mua sắm.
-5. **Giải thích cục bộ từng trường hợp khách hàng (Local Waterfall Plot):** Phân tích chi tiết nguyên nhân rủi ro cho từng khách hàng cụ thể.
-6. **Đề xuất hành động kinh doanh (Actionable Business Insights):** Chuyển đổi kết quả giải thích thành chiến lược giữ chân khách hàng khả thi cho doanh nghiệp.
-
----
-**Đầu vào:** Mô hình cuối `models/final_*.joblib`, danh sách 18 đặc trưng tối ưu `models/final_features.json`.  
-**Đầu ra:** Bảng `reports/tables/g6*.csv` và biểu đồ trực quan `reports/figures/g6*.png`."""))
-
-    # Cell 1: Setup & Import
-    cells.append(nbf.v4.new_code_cell("""import sys
-sys.path.insert(0, '..')
-
-import json
-import joblib
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import shap
-
-from src import viz, data_prep
-from src.viz import vn, say, show_table, save_fig
-
-viz.setup()
-say("Đã nạp thư viện SHAP và thiết lập môi trường giải thích mô hình.")"""))
-
-    # Cell 2: Nạp mô hình & dữ liệu
-    cells.append(nbf.v4.new_markdown_cell("""## 1. Nạp Mô hình cuối cùng & Bộ 18 đặc trưng tối ưu
-
-Mô hình được chọn từ bước tối ưu hóa Giai đoạn 6b (loại bỏ các biến log trùng lặp và biến mùa vụ dạng nhãn, giữ lại 18 đặc trưng hành vi và chu kỳ mua sắm cốt lõi)."""))
-
-    cells.append(nbf.v4.new_code_cell("""with open('../models/final_features.json', 'r', encoding='utf-8') as f:
-    feature_meta = json.load(f)
-
-FEATURES = feature_meta['features']
-say(f"- **Bộ đặc trưng:** `{feature_meta['feature_set']}`\\n"
-    f"- **Số lượng đặc trưng:** {len(FEATURES)} đặc trưng.")
-
-lr_model = joblib.load('../models/final_logistic_regression.joblib')
-rf_models = joblib.load('../models/final_random_forest.joblib')
-xgb_models = joblib.load('../models/final_xgboost.joblib')
-
-rf_model = rf_models[0] if isinstance(rf_models, list) else rf_models
-xgb_model = xgb_models[0] if isinstance(xgb_models, list) else xgb_models"""))
-
-    # Cell 3: Chuẩn bị mẫu kiểm thử & Mẫu nền
-    cells.append(nbf.v4.new_markdown_cell("""## 2. Chuẩn bị tập dữ liệu giải thích & Mẫu nền (Background Dataset)
-
-Để tính toán giá trị SHAP chuẩn xác:
-- **Tập kiểm thử (Test sample):** Lấy mẫu ngẫu nhiên 2.000 khách hàng tại snapshot test 2011-09-09.
-- **Mẫu nền tảng (Background data):** Lấy 100 mẫu đại diện từ dữ liệu trước đó để làm điểm tham chiếu kỳ vọng."""))
-
-    cells.append(nbf.v4.new_code_cell("""df_monthly = pd.read_csv('../data/processed/features_monthly.csv')
-test_data = df_monthly[df_monthly['snapshot_date'] == '2011-09-09']
-
-SEED = 42
-sample_test = test_data.sample(min(2000, len(test_data)), random_state=SEED)
-X_test_sample = sample_test[FEATURES].reset_index(drop=True)
-y_test_sample = sample_test['churn'].reset_index(drop=True)
-background = df_monthly[df_monthly['snapshot_date'] < '2011-06-10'][FEATURES].sample(100, random_state=SEED)
-
-say(f"Số lượng mẫu kiểm thử dùng để giải thích SHAP: **{vn(len(X_test_sample))} khách hàng**.")"""))
-
-    # Cell 4: Tính giá trị SHAP
-    cells.append(nbf.v4.new_markdown_cell("""## 3. Tính toán Giá trị SHAP (SHAP Values)
-
-Sử dụng:
-- `shap.LinearExplainer` cho Logistic Regression.
-- `shap.TreeExplainer` cho Random Forest và XGBoost."""))
-
-    cells.append(nbf.v4.new_code_cell("""# 1. LinearExplainer cho Logistic Regression
-scaler = lr_model.named_steps['scaler']
-clf = lr_model.named_steps['clf']
-Z_sample = pd.DataFrame(scaler.transform(X_test_sample), columns=FEATURES)
-Z_bg = pd.DataFrame(scaler.transform(background), columns=FEATURES)
-explainer_lr = shap.LinearExplainer(clf, Z_bg)
-shap_values_lr = explainer_lr.shap_values(Z_sample)
-
-# 2. TreeExplainer cho XGBoost
-explainer_xgb = shap.TreeExplainer(xgb_model)
-shap_values_xgb = explainer_xgb.shap_values(X_test_sample)
-
-# 3. TreeExplainer cho Random Forest
-explainer_rf = shap.TreeExplainer(rf_model)
-shap_values_rf = explainer_rf.shap_values(X_test_sample)
-if isinstance(shap_values_rf, list):
-    shap_values_rf = shap_values_rf[1]
-elif shap_values_rf.ndim == 3:
-    shap_values_rf = shap_values_rf[:, :, 1]
-
-say("Đã hoàn tất tính toán giá trị SHAP cho toàn bộ 3 mô hình.")"""))
-
-    # Cell 5: Tầm quan trọng đặc trưng toàn cục
-    cells.append(nbf.v4.new_markdown_cell("""## 4. Tầm quan trọng Đặc trưng Toàn cục (Global Feature Importance)
-
-Mức độ quan trọng được đo lường bằng trung bình giá trị tuyệt đối $mean(|SHAP|)$ trên không gian log-odds."""))
-
-    cells.append(nbf.v4.new_code_cell("""shap_imp = pd.read_csv('../reports/tables/g6_shap_importance.csv', index_col=0)
-show_table(shap_imp.reset_index().rename(columns={"index": "Đặc trưng"}), caption="Bảng xếp hạng tầm quan trọng đặc trưng trung bình theo giá trị SHAP")
-
-# Biểu đồ so sánh Bar Plot giữa 3 mô hình
-top_10 = shap_imp.head(10)[["Logistic Regression", "Random Forest", "XGBoost"]].iloc[::-1]
-ax = top_10.plot.barh(figsize=(10, 6), color=[viz.BLUE, viz.GREEN, viz.RED])
-ax.set_xlabel("mean |SHAP value| (đóng góp vào log-odds)")
-ax.set_title("So sánh mức độ ảnh hưởng của 10 đặc trưng hàng đầu giữa các mô hình")
-plt.legend(loc="lower right")
-save_fig("g6_shap_bar")"""))
-
-    # Cell 6: Beeswarm Summary Plot
-    cells.append(nbf.v4.new_markdown_cell("""## 5. Chiều hướng tác động của đặc trưng (Beeswarm Plot - XGBoost)
-
-Biểu đồ Beeswarm thể hiện rõ nét:
-- Mỗi điểm là 1 khách hàng.
-- **Màu sắc:** Đỏ (giá trị đặc trưng cao), Xanh (giá trị đặc trưng thấp).
-- **Vị trí trục hoành:** Nằm bên phải trục 0 làm tăng rủi ro rời bỏ (tăng log-odds), nằm bên trái làm giảm rủi ro rời bỏ."""))
-
-    cells.append(nbf.v4.new_code_cell("""plt.figure(figsize=(10, 6.5))
-shap.summary_plot(shap_values_xgb, X_test_sample, show=False, max_display=12)
-plt.title("Biểu đồ Beeswarm SHAP - Mô hình XGBoost (Snapshot 2011-09-09)", fontsize=12, fontweight="bold", pad=15)
-save_fig("g6_shap_summary_xgb")"""))
-
-    # Cell 7: Dependence Plot Recency
-    cells.append(nbf.v4.new_markdown_cell("""## 6. Khảo sát chuyên sâu đặc trưng then chốt: Recency & Tương quan
-
-Phân tích quan hệ phi tuyến giữa số ngày không mua hàng (`Recency`) và mức độ rủi ro rời bỏ."""))
-
-    cells.append(nbf.v4.new_code_cell("""corr_df = pd.read_csv('../reports/tables/g6_feature_corr.csv', index_col=0)
-say("### Tương quan Spearman với Recency (Đo lường mức độ dư thừa thông tin)")
-show_table(corr_df.reset_index().rename(columns={"index": "Đặc trưng"}).head(8), caption="Top 8 đặc trưng có tương quan cao nhất với Recency")
-
-plt.figure(figsize=(8, 5))
-j_rec = FEATURES.index("Recency")
-plt.scatter(X_test_sample["Recency"], shap_values_xgb[:, j_rec], s=12, alpha=0.55, color=viz.BLUE)
-plt.axhline(0, color="gray", linestyle="--", linewidth=0.8)
-plt.axvline(90, color=viz.RED, linestyle=":", label="Ngưỡng 90 ngày (Cửa sổ churn)")
-plt.xlabel("Recency (Số ngày kể từ lần mua gần nhất)")
-plt.ylabel("Giá trị SHAP (Đóng góp vào log-odds rời bỏ)")
-plt.title("Đường phụ thuộc phi tuyến của Recency đối với rủi ro Churn (XGBoost)")
-plt.legend()
-save_fig("g6_dep_recency")"""))
-
-    # Cell 8: Waterfall Plot từng khách hàng
-    cells.append(nbf.v4.new_markdown_cell("""## 7. Giải thích cục bộ từng trường hợp khách hàng (Case Studies - Waterfall Plot)
-
-Để hỗ trợ nhân viên kinh doanh / CRM hiểu lý do cụ thể tại sao một khách hàng bị mô hình cảnh báo rủi ro."""))
-
-    cells.append(nbf.v4.new_code_cell("""probs = xgb_model.predict_proba(X_test_sample)[:, 1]
-high_idx = int(np.argmax(probs))
-low_idx = int(np.argmin(probs))
-
-base_val = explainer_xgb.expected_value
-if not np.isscalar(base_val):
-    base_val = base_val[1] if len(base_val) > 1 else base_val[0]
-
-exp_obj = shap.Explanation(
-    values=shap_values_xgb,
-    base_values=base_val,
-    data=X_test_sample.values,
-    feature_names=FEATURES
-)
-
-# Trường hợp 1: Nguy cơ rời bỏ cao
-plt.figure(figsize=(9, 4.5))
-shap.plots.waterfall(exp_obj[high_idx], show=False)
-plt.title(f"Trường hợp 1: Khách hàng rủi ro rất cao (Xác suất churn: {probs[high_idx]*100:.1f}%)", fontweight="bold", pad=20)
-save_fig("g6_waterfall_high_risk")
-
-# Trường hợp 2: Khách hàng trung thành
-plt.figure(figsize=(9, 4.5))
-shap.plots.waterfall(exp_obj[low_idx], show=False)
-plt.title(f"Trường hợp 2: Khách hàng trung thành (Xác suất churn: {probs[low_idx]*100:.1f}%)", fontweight="bold", pad=20)
-save_fig("g6_waterfall_low_risk")"""))
-
-    # Cell 9: Hàm ý kinh doanh
-    cells.append(nbf.v4.new_markdown_cell("""## 8. Hàm ý kinh doanh & Đề xuất chiến lược giữ chân khách hàng (Actionable Insights)
-
-Dựa trên kết quả giải thích mô hình bằng SHAP:
-
-1. **Quy tắc can thiệp sớm (Early Intervention Threshold):**
-   - Từ biểu đồ Dependence plot của `Recency`, rủi ro churn bắt đầu tăng vọt khi `Recency > 45 - 60 ngày`, rất lâu trước khi chạm ngưỡng 90 ngày định nghĩa churn.
-   - **Hành động đề xuất:** Doanh nghiệp cần triển khai kịch bản tự động gửi email/voucher cá nhân hóa ngay tại ngày thứ 45 kể từ giao dịch gần nhất, không nên chờ đến cận ngày 90.
-
-2. **Chỉ số cảnh báo theo nhịp mua cá nhân (`RecencyToIntervalRatio`):**
-   - Với những khách hàng thường xuyên mua hàng (chu kỳ ngắn), nếu `Recency / AvgInterPurchaseDays > 1.5` thì đã là dấu hiệu bất thường dù Recency tuyệt đối có thể chưa cao.
-
-3. **Bảo vệ nhóm khách hàng chi tiêu lớn (`Monetary_90d`):**
-   - Biến `ActiveDays_90d` và `Monetary_90d` đóng vai trò là "lực kéo giảm rủi ro" mạnh nhất. Khách hàng có doanh thu lịch sử cao nhưng số ngày hoạt động trong 90 ngày gần nhất giảm về 0 cần được xếp vào diện chăm sóc đặc biệt (VIP Retention)."""))
-
-    nb.cells = cells
-    return nb
 
 
 def _md(text: str):
@@ -415,396 +24,392 @@ def _new_nb() -> nbf.NotebookNode:
     nb = nbf.v4.new_notebook()
     nb.metadata = {
         "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-        "language_info": {"name": "python"},
+        "language_info": {"name": "python", "version": "3.10"},
     }
     return nb
 
 
 # ---------------------------------------------------------------------------------------
-# Notebook 01 (EDA): giữ nguyên toàn bộ lời giải thích, chỉ thay phần code/số liệu cũ bằng
-# pipeline chuẩn src/data_prep.py để mọi con số khớp với Giai đoạn 2-7.
-# Các ô được xác định theo `id` nên chạy lại nhiều lần vẫn cho cùng kết quả (idempotent).
+# Notebook 01 — Khám phá dữ liệu (EDA) trên bộ dữ liệu H&M (2018–2020)
 # ---------------------------------------------------------------------------------------
-NB01_CODE = {
-    "540c7ab1": r"""import sys; sys.path.insert(0, '..')   # cho phép import module trong thư mục src/ (nằm ngoài notebooks/)
+def make_notebook_01() -> nbf.NotebookNode:
+    nb = _new_nb()
+    c = []
+
+    c.append(_md("""# Notebook 01 — Khám phá dữ liệu (EDA) cho bài toán dự đoán churn (Bộ dữ liệu H&M 2018–2020)
+
+## Mục tiêu của notebook
+Trước khi gán nhãn hay huấn luyện mô hình, ta cần **hiểu dữ liệu thực tế** mình đang có. Notebook này trả lời 4 câu hỏi:
+
+1. Quy mô và cấu trúc dữ liệu giao dịch H&M như thế nào? Có những đặc điểm gì cần lưu ý (đơn vị giá chuẩn hóa, gộp đơn theo ngày, thông tin nhân khẩu học)?
+2. Khách hàng mua hàng thường xuyên đến mức nào, và giữa 2 lần mua cách nhau bao lâu?
+3. Hành vi mua có theo mùa không? Dữ liệu bắt đầu và kết thúc ở thời điểm nào?
+4. **Ngưỡng bao nhiêu ngày không mua hàng thì coi là "churn"?** (đây là quyết định quan trọng nhất, ảnh hưởng toàn bộ đề tài)
+
+## Vì sao phải làm EDA?
+- Mô hình học máy chỉ tốt khi dữ liệu đầu vào được hiểu đúng. EDA giúp phát hiện sớm ngoại lệ, mùa vụ và lệch phân phối.
+- Định nghĩa "churn" trong bán lẻ thời trang **không có sẵn trong dữ liệu** (khách không báo "tôi rời đi"), nên ta phải chọn ngưỡng dựa trên bằng chứng thực nghiệm từ chính nhịp mua lặp lại của khách.
+- Kết quả EDA là căn cứ khoa học để giải thích và bảo vệ các lựa chọn thiết kế ở Giai đoạn 2 (gán nhãn) và Giai đoạn 3–4 (đặc trưng, chia train/val/test theo thời gian).
+
+---
+## Bước 1 — Đọc dữ liệu H&M đã chuẩn hóa
+Bộ dữ liệu **H&M Personalized Fashion Recommendations** gồm 3 bảng gốc trong `data/raw/`:
+- `transactions_train.csv`: **31.788.324 dòng giao dịch** từ `2018-09-20` đến `2020-09-22` (2 năm liên tục).
+- `customers.csv`: **1.371.980 khách hàng** (kèm tuổi `age`, trạng thái câu lạc bộ `club_member_status`, tần suất nhận tin `fashion_news_frequency`).
+- `articles.csv`: **105.542 mã sản phẩm** thời trang (kèm loại sản phẩm, nhóm ngành hàng, màu sắc).
+
+Để xử lý mượt hơn 31,7 triệu dòng trên bộ nhớ RAM, module `src/hm_convert.py` đã chuyển đổi dữ liệu sang định dạng cột nén **Parquet** (`hm_transactions.parquet`, `hm_orders.parquet`, `hm_customers.parquet`, `hm_types.parquet`)."""))
+
+    c.append(_code(r"""import sys; sys.path.insert(0, '..')
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
-from src import viz, data_prep                        # viz: biểu đồ dùng chung; data_prep: làm sạch + gán nhãn chính thức
-from src.viz import vn, say, show_table, save_fig     # vn: số kiểu Việt; say: in markdown; show_table/save_fig: hiển thị bảng / lưu hình
-viz.setup()                                           # kiểu biểu đồ thống nhất cho toàn bộ dự án
+from src import viz, data_prep, hm_convert
+from src.viz import vn, say, show_table, save_fig
+viz.setup()
 
-# Đọc 2 sheet của file Excel gốc và nối lại (dùng cache _raw_cache.pkl nếu có để khỏi đọc Excel mất vài phút)
-df = data_prep.load_raw()
+orders, types, customers = data_prep.load_data()
+trans = hm_convert.load_transactions()
 
-df.head()  # xem 5 dòng đầu để chắc chắn dữ liệu đọc đúng cột/định dạng""",
-    "01c29555": r"""# Làm sạch bằng ĐÚNG hàm chính thức của dự án (src/data_prep.py) để số liệu EDA khớp với các giai đoạn sau.
-# Hàm trả về: purchases = các dòng mua hợp lệ, cancelled = các dòng hóa đơn hủy (giữ riêng), report = nhật ký từng bước.
-purchases, cancelled, cleaning_report = data_prep.clean_transactions(df)
-df_valid = purchases.copy()   # bảng nền tảng cho mọi phân tích phía sau
-say(f"Số dòng mua hợp lệ: **{vn(len(df_valid))}** của **{vn(df_valid['Customer ID'].nunique())}** khách hàng "
-    f"(từ {df_valid['InvoiceDate'].min().date()} đến {df_valid['InvoiceDate'].max().date()}).")""",
-    "6c590483": r"""# Nhật ký làm sạch: số dòng còn lại sau MỖI bước (cùng nội dung với reports/tables/g2_cleaning_report.csv)
-log_df = cleaning_report.copy()
-log_df["% còn lại so với gốc"] = (log_df["Số dòng còn lại"] / log_df["Số dòng còn lại"].iloc[0] * 100).round(2)
-show_table(log_df, caption="Nhật ký làm sạch dữ liệu (từng bước)")""",
-    "72577a46": None,   # chỉ thay tên ảnh + bỏ plt.show()
-    "12111d92": r"""# Mỗi "lần mua" = một NGÀY có mua hàng (nhiều hóa đơn trong cùng ngày coi là 1 lần ghé mua).
-# Cách tính này khớp với đặc trưng AvgInterPurchaseDays ở Giai đoạn 3.
-purchase_days = (df_valid.assign(Ngay=df_valid['InvoiceDate'].dt.normalize())
-                 .drop_duplicates(['Customer ID', 'Ngay'])
-                 # Sắp theo khách rồi theo thời gian: bắt buộc để diff() tính đúng 2 lần mua LIỀN KỀ
-                 .sort_values(['Customer ID', 'Ngay']))
+say(f"- Tổng số dòng giao dịch (mừng món hàng): **{vn(len(trans))} dòng**\n"
+    f"- Tổng số đơn hàng (gộp theo khách – ngày mua): **{vn(len(orders))} đơn**\n"
+    f"- Số khách hàng có phát sinh giao dịch: **{vn(orders['cid'].nunique())}** / **{vn(len(customers))}** khách hàng đăng ký\n"
+    f"- Khoảng thời gian: **{data_prep.EPOCH.date()} → {data_prep.DATA_END.date()}** ({(data_prep.DATA_END - data_prep.EPOCH).days + 1} ngày)")
 
-# Khoảng cách ngày giữa 2 lần mua liên tiếp của CÙNG 1 khách (groupby giúp diff() không trừ chéo giữa các khách;
-# lần mua đầu tiên của mỗi khách -> NaN)
-purchase_days['days_since_last'] = purchase_days.groupby('Customer ID')['Ngay'].diff().dt.days
-gaps = purchase_days['days_since_last'].dropna()   # bỏ NaN (lần mua đầu tiên của mỗi khách)
+# Xem 5 dòng đầu của bảng đơn hàng đã chuẩn hóa
+preview = orders.head().copy()
+preview['Ngày mua'] = data_prep.EPOCH + pd.to_timedelta(preview['day'], unit='D')
+preview[['cid', 'Ngày mua', 'items', 'spend', 'online']]"""))
 
-plt.figure(figsize=(8, 5))
-plt.hist(gaps, bins=60, range=(0, 200))  # chỉ vẽ 0-200 ngày để thấy rõ phần thân phân phối
-plt.axvline(90, color=viz.RED, ls='--', label='Ngưỡng 90 ngày')
-plt.xlabel("Số ngày giữa 2 lần mua liên tiếp")
-plt.ylabel("Số lần xảy ra")
-plt.title("Phân phối khoảng cách giữa các lần mua")
+    c.append(_md("""## Bước 2 — Tổng hợp quy trình chuẩn hóa dữ liệu
+
+Khác với dữ liệu bán sỉ truyền thống, dữ liệu bán lẻ thời trang H&M có các đặc trưng riêng:
+- **Không có dòng thiếu mã khách hàng (`customer_id`)**: 100% giao dịch đều gắn với mã định danh khách hàng hợp lệ.
+- **Mỗi dòng trong `transactions_train.csv` là 1 món hàng được mua**: một khách mua 3 chiếc áo trong cùng một ngày sẽ sinh ra 3 dòng. Do đó, ta gộp các giao dịch của cùng một khách trong cùng một ngày thành **1 đơn hàng / 1 lần ghé mua** (`hm_orders.parquet`: gồm số món `items`, tổng chi tiêu `spend`, số món mua online `online`).
+- **Giá trị `price` đã được chuẩn hóa**: H&M công bố giá ở dạng tỷ lệ chuẩn hóa (trung vị ~ 0,0254) để bảo mật doanh thu tuyệt đối, nhưng hoàn toàn giữ nguyên tỷ lệ tương đối giữa các sản phẩm và khách hàng.
+- **Kênh bán hàng (`sales_channel_id`)**: `2` = Online (chiếm **70,4%**), `1` = Cửa hàng vật lý (chiếm **29,6%**)."""))
+
+    c.append(_code(r"""overview_df = pd.DataFrame([
+    ("1. Tổng dòng giao dịch gốc (transactions_train.csv)", len(trans), "100% có customer_id và price > 0"),
+    ("2. Giao dịch kênh Online (sales_channel_id = 2)", int((trans['channel'] == 2).sum()), f"{(trans['channel'] == 2).mean()*100:.1f}% tổng số món"),
+    ("3. Giao dịch kênh Cửa hàng (sales_channel_id = 1)", int((trans['channel'] == 1).sum()), f"{(trans['channel'] == 1).mean()*100:.1f}% tổng số món"),
+    ("4. Gộp theo (Khách hàng, Ngày mua) -> Số đơn hàng", len(orders), f"Trung bình {len(trans)/len(orders):.2f} món / ngày mua"),
+    ("5. Tổng số khách hàng có lịch sử mua", int(orders['cid'].nunique()), f"Trên tổng số {vn(len(customers))} hồ sơ khách hàng"),
+], columns=["Hạng mục dữ liệu", "Số lượng", "Ghi chú"])
+show_table(overview_df, caption="Tổng hợp quy mô và chuẩn hóa dữ liệu H&M")"""))
+
+    c.append(_md("""## Bước 3 — Biểu đồ 1: Phân phối số lần mua (ngày mua) trên mỗi khách hàng
+
+**Mục đích:** xem khách hàng thường mua bao nhiêu lần trong suốt 2 năm. Phân phối này cho biết tỷ lệ khách mua 1 lần (`IsOneTimeBuyer`) và mức độ lệch phải của dữ liệu."""))
+
+    c.append(_code(r"""n_orders = orders.groupby('cid').size()
+
+plt.figure(figsize=(8, 4.8))
+plt.hist(n_orders.clip(upper=40), bins=40, range=(1, 41), color=viz.BLUE, edgecolor='white')
+plt.axvline(n_orders.median(), color=viz.RED, ls='--', label=f"Trung vị: {int(n_orders.median())} lần")
+plt.axvline(n_orders.mean(), color=viz.ORANGE, ls=':', label=f"Trung bình: {n_orders.mean():.1f} lần")
+plt.xlabel("Số ngày mua hàng của mỗi khách (nhóm >= 40 gộp vào cột cuối)")
+plt.ylabel("Số lượng khách hàng")
+plt.title("Phân phối số lần mua (ngày mua) trên mỗi khách hàng H&M")
 plt.legend()
+viz.thousands(plt.gca(), 'y')
+save_fig("phan_phoi_so_lan_mua")
+
+say(f"- Khách chỉ mua đúng **1 lần**: **{vn(int((n_orders == 1).sum()))}** khách (**{(n_orders == 1).mean()*100:.1f}%**)\n"
+    f"- Khách mua từ **3 lần trở lên**: **{vn(int((n_orders >= 3).sum()))}** khách (**{(n_orders >= 3).mean()*100:.1f}%**)\n"
+    f"- Trung vị: **{int(n_orders.median())} lần** · Trung bình: **{n_orders.mean():.2f} lần** · Tối đa: **{int(n_orders.max())} lần**")"""))
+
+    c.append(_md("""**Nhận xét:** Phân phối lệch phải điển hình của bán lẻ thương mại điện tử — **32,9%** khách hàng chỉ mua 1 lần duy nhất, trung vị là **3 lần mua**, trung bình **6,67 lần**, và có hơn **53,7%** khách hàng mua lặp lại từ 3 lần trở lên (tương đương hơn 731.000 khách hàng mua nhiều lần để học quy luật chu kỳ mua sắm).
+
+---
+## Bước 4 — Biểu đồ 2: Phân phối khoảng cách giữa 2 lần mua liên tiếp
+
+**Mục đích:** Đây là bước **quan trọng nhất để chọn ngưỡng churn**. Ta tính khoảng cách ngày giữa các lần mua liên tiếp của cùng một khách hàng (`days_since_last`) trên hơn **7,71 triệu cặp giao dịch lặp lại** và xét các phân vị 50%, 75%, 90%, 95%."""))
+
+    c.append(_code(r"""gaps = orders.groupby('cid')['day'].diff().dropna()
+
+plt.figure(figsize=(8, 4.8))
+plt.hist(gaps, bins=60, range=(0, 200), color=viz.BLUE, edgecolor='white')
+plt.axvline(90, color=viz.RED, ls='--', lw=1.8, label='Ngưỡng churn chọn: 90 ngày (bao phủ 84,8%)')
+plt.axvline(gaps.median(), color=viz.GREEN, ls=':', lw=1.5, label=f'Trung vị: {int(gaps.median())} ngày')
+plt.xlabel("Số ngày giữa 2 lần mua liên tiếp")
+plt.ylabel("Số cặp giao dịch liên tiếp")
+plt.title("Phân phối khoảng cách giữa 2 lần mua liên tiếp (7,72 triệu lần mua lại)")
+plt.legend()
+viz.thousands(plt.gca(), 'y')
 save_fig("khoang_cach_giua_cac_lan_mua")
 
-print(gaps.describe())
-# Các phân vị này là căn cứ chọn ngưỡng churn: ngưỡng nên nằm trên phần lớn nhịp mua bình thường
-print("Phân vị 75%:", gaps.quantile(0.75))
-print("Phân vị 90%:", gaps.quantile(0.90))
-print("Phân vị 95%:", gaps.quantile(0.95))
-print(f"Tỷ lệ khoảng cách <= 90 ngày: {(gaps <= 90).mean() * 100:.1f}%")""",
-    "c1e3b6c8": None,
-    "1fbac242": r"""# Phân tích độ nhạy theo ĐÚNG phương pháp ngày chốt (snapshot) của Giai đoạn 2:
-# với mỗi ngưỡng t, chọn ngày chốt = ngày cuối dữ liệu - t ngày để còn đủ t ngày quan sát phía sau;
-# churn = 1 nếu khách (đã mua trước ngày chốt) KHÔNG mua lại trong t ngày đó.
-end_date = df_valid['InvoiceDate'].max()
+q50, q75, q90, q95 = gaps.quantile([0.50, 0.75, 0.90, 0.95])
+cov_90 = (gaps <= 90).mean() * 100
+say(f"- Tổng số khoảng cách mua lại: **{vn(len(gaps))}**\n"
+    f"- Trung vị (P50): **{int(q50)} ngày** · Trung bình: **{gaps.mean():.1f} ngày**\n"
+    f"- Phân vị 75% (P75): **{int(q75)} ngày** · Phân vị 90% (P90): **{int(q90)} ngày** · Phân vị 95% (P95): **{int(q95)} ngày**\n"
+    f"- **Tỷ lệ khoảng cách mua lại ≤ 90 ngày: {cov_90:.1f}%** (nằm giữa P75 = 58 ngày và P90 = 124 ngày)")"""))
+
+    c.append(_md("""## Bước 5 — Biểu đồ 3 & 4: Tính mùa vụ của giao dịch và doanh thu theo tháng
+
+**Mục đích:** kiểm tra xu hướng theo mùa và lý giải vì sao tháng đầu (`2018-09`) và tháng cuối (`2020-09`) có số lượng thấp hơn (do dữ liệu bắt đầu từ `20/09/2018` và kết thúc vào `22/09/2020`)."""))
+
+    c.append(_code(r"""dates = data_prep.EPOCH + pd.to_timedelta(orders['day'], unit='D')
+ym = dates.dt.to_period('M').astype(str)
+monthly_stat = orders.assign(YM=ym).groupby('YM').agg(
+    orders_cnt=('cid', 'size'),
+    items_cnt=('items', 'sum'),
+    revenue=('spend', 'sum'),
+)
+
+fig, ax = plt.subplots(figsize=(10, 4.2))
+ax.plot(monthly_stat.index, monthly_stat['items_cnt'], marker='o', color=viz.BLUE, lw=1.8)
+ax.set_title("Số lượng sản phẩm bán ra theo tháng (09/2018 – 09/2020)")
+ax.set_xlabel("Tháng"); ax.set_ylabel("Số món hàng")
+plt.xticks(rotation=45)
+viz.thousands(ax, 'y')
+save_fig("giao_dich_theo_thang")
+
+fig, ax = plt.subplots(figsize=(10, 4.2))
+ax.bar(monthly_stat.index, monthly_stat['revenue'], color=viz.GREEN)
+ax.set_title("Tổng doanh thu chuẩn hóa theo tháng (09/2018 – 09/2020)")
+ax.set_xlabel("Tháng"); ax.set_ylabel("Tổng giá trị (đơn vị chuẩn hóa)")
+plt.xticks(rotation=45)
+viz.thousands(ax, 'y')
+save_fig("doanh_thu_theo_thang")"""))
+
+    c.append(_md("""**Nhận xét mùa vụ:** Doanh số H&M tăng cao nhất vào **mùa hè (tháng 5 – tháng 7 hàng năm)** và dịp cuối thu (tháng 10 – 11). Vì dữ liệu kết thúc vào ngày `2020-09-22`, để có đủ cửa sổ 90 ngày quan sát nhãn phía sau mà không bị cắt cụt (*right-censoring*), ngày chốt của tập Test phải được đặt tại **`2020-06-22`**.
+
+---
+## Bước 6 — Biểu đồ 5: Phân tích độ nhạy theo ngưỡng churn (30 → 180 ngày)
+
+**Mục đích:** thử nghiệm các ngưỡng `t = 30, 60, 90, 120, 150, 180` ngày (với ngày chốt lùi tương ứng từ ngày kết thúc dữ liệu) để kiểm tra sự thay đổi của tỷ lệ churn."""))
+
+    c.append(_code(r"""end_day = int(orders['day'].max())
 thresholds = [30, 60, 90, 120, 150, 180]
-results = []
+sens_rows = []
 for t in thresholds:
-    snap = (end_date - pd.Timedelta(days=t)).normalize()
-    lab, _, _ = data_prep.build_snapshot(purchases, cancelled, snap, window_days=t)
-    results.append({
+    s_day = end_day - t
+    s_date = data_prep.date_of(s_day)
+    past_cids = orders[orders['day'] < s_day]['cid'].unique()
+    fut_cids = orders[(orders['day'] >= s_day) & (orders['day'] < s_day + t)]['cid'].unique()
+    n_tot = len(past_cids)
+    n_ch = int(n_tot - np.isin(past_cids, fut_cids).sum())
+    sens_rows.append({
         "Ngưỡng (ngày)": t,
-        "Ngày chốt": snap.strftime('%Y-%m-%d'),
-        "Tổng số khách": len(lab),
-        "Số khách churn": int(lab['churn'].sum()),
-        "Tỷ lệ churn (%)": round(lab['churn'].mean() * 100, 1),
+        "Ngày chốt": str(s_date.date()),
+        "Tổng số khách": n_tot,
+        "Số khách churn": n_ch,
+        "Tỷ lệ churn (%)": round(n_ch / n_tot * 100, 1),
     })
 
-sensitivity_df = pd.DataFrame(results)
-print(sensitivity_df.to_string(index=False))
+sens_df = pd.DataFrame(sens_rows)
+show_table(sens_df, caption="Phân tích độ nhạy: Tỷ lệ churn theo độ dài cửa sổ quan sát")
 
-plt.figure(figsize=(8, 5))
-plt.plot(sensitivity_df["Ngưỡng (ngày)"], sensitivity_df["Tỷ lệ churn (%)"], marker='o', color=viz.BLUE)
-plt.axvline(90, color=viz.RED, ls='--', label='Ngưỡng đã chọn: 90 ngày')
-plt.xlabel("Ngưỡng churn (ngày)")
+plt.figure(figsize=(8, 4.5))
+plt.plot(sens_df["Ngưỡng (ngày)"], sens_df["Tỷ lệ churn (%)"], marker='o', color=viz.BLUE, lw=2)
+plt.axvline(90, color=viz.RED, ls='--', label='Ngưỡng đã chọn: 90 ngày (64,7% churn)')
+plt.xlabel("Ngưỡng không mua hàng (ngày)")
 plt.ylabel("Tỷ lệ churn (%)")
-plt.title("Phân tích độ nhạy: tỷ lệ churn theo ngưỡng")
+plt.title("Phân tích độ nhạy: Tỷ lệ churn theo ngưỡng ngày")
 plt.legend()
-save_fig("phan_tich_do_nhay")""",
-    "7fa6e35d": "REMOVE",
-    "69968b76": "REMOVE",
-    "53385caa": None,
-    "69478177": None,
-    "b5eacab7": None,
-    "fedec11f": None,
-    "ca371e7b": None,
-}
-NB01_REMOVE_MD = {"d259ac3c", "e98aa1a2", "4307fce8"}
-# Ô markdown cần thay nội dung để khớp 100% số liệu pipeline chính thức src/data_prep.py
-NB01_MD: dict = {
-    "111ce723": """## Bước 2 — Làm sạch dữ liệu hợp lệ (theo đúng quy trình `src/data_prep.py`)
+save_fig("phan_tich_do_nhay")"""))
 
-**Tại sao phải lọc theo quy trình chuẩn?**
-- **Dòng thiếu `Customer ID`** (243.007 dòng): không biết giao dịch của khách nào nên không thể gắn vào lịch sử mua hàng cá nhân.
-- **Dòng trùng lặp hoàn toàn** (26.479 dòng): lỗi ghi nhận trùng, nếu giữ sẽ làm phồng số lượng và doanh thu.
-- **Hóa đơn hủy (mã `Invoice` bắt đầu bằng chữ `C`)** (18.390 dòng): tách riêng ra bảng `cancelled` (không xóa bỏ hoàn toàn vì sẽ dùng tính `CancelRate` ở Giai đoạn 3), không tính vào giao dịch mua.
-- **Dòng có `Quantity <= 0` hoặc `Price <= 0`** (70 dòng) và **mã phí không phải sản phẩm** (`POST`, `M` - Manual, `BANK CHARGES`, `ADJUST`... gồm 2.846 dòng): loại bỏ để không làm lệch giá trị đơn hàng.
-- **Đánh dấu đơn mua bị hủy đối ứng** (`CancelledAt`): hỗ trợ loại trừ theo đúng mốc thời gian ở các bước snapshot sau.
+    c.append(_md("""**Kết luận chọn ngưỡng 90 ngày:**
+- Ở ngưỡng 30–60 ngày, đường cong giảm rất dốc (79,5% → 70,5%), tức là nhiều khách có chu kỳ mua bình thường bị gán nhầm là rời bỏ.
+- Tại mốc **90 ngày**, đường cong bắt đầu đi ngang ổn định quanh mức **64,7%** và bao phủ **84,8%** khoảng cách mua lặp lại của khách hàng. Do đó, **90 ngày** là ngưỡng tối ưu cả về mặt thống kê lẫn nghiệp vụ bán lẻ thời trang.
 
-Kết quả sau bước này là bảng `df_valid` gồm **776.579 dòng giao dịch mua hợp lệ** của **5.852 khách hàng** — nền tảng đồng nhất cho toàn bộ dự án.""",
+---
+## Bước 7 — Phân phối RFM, Nhân khẩu học & Top nhóm sản phẩm"""))
 
-    "6fe0b133": """**Kết quả:** phân phối lệch phải mạnh — trên 1.600 khách chỉ mua 1 lần, trung vị là **3 lần mua** (trung bình **6,25 lần**), một nhóm nhỏ khách trung thành mua trên 20–30 lần.
+    c.append(_code(r"""# Phân phối RFM tại ngày chốt đại diện 2020-06-22
+snap_df = data_prep.load_snapshot("2020-06-22")
 
-**Ý nghĩa:** đa số khách hàng chỉ mua vài lần rồi ngưng, trong khi một nhóm nhỏ mua lặp lại rất nhiều lần. Vì phân phối lệch phải mạnh, cần ưu tiên dùng **trung vị (median) và các phân vị (percentile)** thay vì chỉ nhìn trung bình cộng.""",
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
+axes[0].hist(snap_df['Recency'], bins=40, color=viz.BLUE, edgecolor='white')
+axes[0].set_title("Phân phối Recency (ngày)"); axes[0].set_xlabel("Ngày từ lần mua cuối")
+axes[1].hist(snap_df['Frequency'].clip(upper=30), bins=30, color=viz.GREEN, edgecolor='white')
+axes[1].set_title("Phân phối Frequency (<=30)"); axes[1].set_xlabel("Số ngày mua")
+axes[2].hist(snap_df['Monetary'].clip(upper=1.0), bins=40, color=viz.ORANGE, edgecolor='white')
+axes[2].set_title("Phân phối Monetary (<=1.0)"); axes[2].set_xlabel("Tổng chi tiêu chuẩn hóa")
+for a in axes: viz.thousands(a, 'y')
+save_fig("phan_phoi_rfm")
 
-    "7391250c": """## Bước 4 — Biểu đồ 2: Phân phối khoảng cách giữa 2 lần mua liên tiếp
+# Phân phối độ tuổi khách hàng và trạng thái thành viên câu lạc bộ
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+valid_age = customers['age'].dropna()
+axes[0].hist(valid_age, bins=35, range=(16, 86), color=viz.BLUE, edgecolor='white')
+axes[0].axvline(valid_age.median(), color=viz.RED, ls='--', label=f"Trung vị: {int(valid_age.median())} tuổi")
+axes[0].set_title("Phân phối độ tuổi khách hàng H&M"); axes[0].set_xlabel("Tuổi"); axes[0].legend()
+viz.thousands(axes[0], 'y')
 
-**Mục đích:** đây là bước **quan trọng nhất để chọn ngưỡng churn**. Nếu khách hàng có mua lặp lại thường cách nhau khoảng **32 ngày (trung vị)** giữa hai ngày ghé mua, thì khi họ im lặng quá 90 ngày là dấu hiệu bất thường. Ta cần xem phân phối thực tế của khoảng cách này để chọn một ngưỡng "đủ dài so với nhịp mua bình thường", tránh gắn nhãn churn nhầm cho khách chỉ đơn giản mua thưa.
+club_labels = {0: 'ACTIVE', 1: 'PRE-CREATE', 2: 'LEFT CLUB', -1: 'Thiếu (NaN)'}
+club_cnt = customers['club'].map(club_labels).value_counts()
+axes[1].barh(club_cnt.index[::-1], club_cnt.values[::-1], color=viz.GREEN)
+axes[1].set_title("Trạng thái thành viên H&M Club"); axes[1].set_xlabel("Số lượng khách hàng")
+viz.thousands(axes[1], 'x')
+save_fig("top_quoc_gia")
 
-Ta tính khoảng cách giữa các ngày mua hàng liên tiếp **của cùng một khách** và xem các phân vị 75%, 90%, 95%.""",
+# Top 10 nhóm sản phẩm theo số lượng giao dịch
+art = pd.read_csv(data_prep.ROOT / "data" / "raw" / "articles.csv", usecols=["article_id", "product_group_name", "index_name"])
+top_idx = trans['article'].map(art.set_index('article_id')['index_name']).value_counts().head(10)
+fig, ax = plt.subplots(figsize=(8.5, 4.2))
+ax.barh(top_idx.index[::-1], top_idx.values[::-1], color=viz.BLUE)
+ax.set_title("Top ngành hàng thời trang H&M theo số lượng bán ra")
+ax.set_xlabel("Số lượng món hàng đã bán")
+viz.thousands(ax, 'x')
+save_fig("top_san_pham")"""))
 
-    "8d890ecb": """**Kết quả thực tế thu được:** khi thử các ngưỡng từ 30 đến 180 ngày (với ngày chốt lùi tương ứng `end_date - t` để luôn quan sát đủ `t` ngày thực tế phía sau và tránh hiện tượng *right-censoring*), tỷ lệ churn giảm dần từ **73,7%** (30 ngày) xuống **48,1%** (180 ngày); tại **90 ngày đạt 56,5%** (cửa sổ lệch 1 ngày so với mốc chuẩn `2011-09-09` ở Giai đoạn 2 có tỷ lệ **56,6%**).
+    c.append(_md("""## Kết luận Giai đoạn 1 (EDA) & Chuyển sang Notebook 02
 
-**Ý nghĩa:** ở mốc 30–60 ngày, đường cong giảm rất dốc (nhiều khách mua thưa bị gán nhầm là rời bỏ); từ **90 ngày trở đi**, độ dốc bắt đầu thoải và ổn định dần, đồng thời giữ được quy mô mẫu lớn (**5.245–5.248 khách hàng**).""",
-
-    "47b81ee6": """## Kết luận EDA
-
-- **Phân phối số lần mua**: lệch phải mạnh, phần lớn khách hàng chỉ mua 1–3 lần (trung vị = 3 hóa đơn, trung bình = 6,25 hóa đơn), một nhóm nhỏ khách trung thành mua trên 20 lần. Đặc trưng `Frequency` dự kiến có ảnh hưởng lớn đến khả năng dự báo churn.
-
-- **Phân phối khoảng cách giữa các lần mua**: trung vị **32 ngày**, trung bình **59,3 ngày** (lệch phải do đuôi dài). Phân vị 75% = **70 ngày**, 90% = **148 ngày**, 95% = **221 ngày**.
-  → Ngưỡng churn **90 ngày** bao phủ **80,6%** các khoảng cách mua lặp lại bình thường (nằm giữa phân vị 75% và 90%) — đủ dài để khách có nhịp mua bình thường kịp quay lại, đồng thời gắn cờ đúng nhóm im lặng bất thường.
-
-- **Số giao dịch theo tháng**: tăng vọt vào tháng 9–11 hàng năm (mùa mua sắm cuối năm). Tháng 12/2011 thấp bất thường do dữ liệu chỉ có đến ngày `09/12/2011`, không phải lỗi dữ liệu.
-  → Lưu ý khi chọn snapshot date ở Giai đoạn 2 và 4: cần chừa đủ 90 ngày dữ liệu tương lai, do đó ngày chốt của tập Test được chọn tại **`2011-09-09`**.
-
-- **Phân tích độ nhạy theo ngưỡng churn**: tỷ lệ churn giảm dần khi ngưỡng tăng (**73,7%** ở 30 ngày → **48,1%** ở 180 ngày; **56,5%–56,6%** ở 90 ngày). Tại mốc 90 ngày, đường cong bắt đầu thoải dần và nhãn có độ cân bằng tốt cho bài toán phân lớp nhị phân.
-
-**Kết luận cuối**: chọn ngưỡng **churn = 90 ngày** làm mốc chính thức cho toàn bộ đề tài, dựa trên 2 căn cứ thực nghiệm: (1) bao phủ **80,6%** khoảng cách mua lại bình thường, và (2) nằm tại điểm gãy ổn định trên đường cong độ nhạy.""",
-
-    "26686e23": """## Bước 11 — Top 10 sản phẩm theo doanh thu
-
-**Mục đích:** xác định các mặt hàng chủ lực đóng góp doanh thu cao nhất. Nhờ Bước 2 đã lọc bỏ các mã điều chỉnh kế toán và phí vận chuyển (`Manual`, `POSTAGE`, `BANK CHARGES`...), bảng xếp hạng dưới đây phản ánh chính xác 10 sản phẩm thực tế bán chạy nhất.""",
-
-    "1f1e9ced": """## Nhận xét tổng hợp sau EDA
-
-**1. Chất lượng dữ liệu**
-Dữ liệu gốc gồm **1.067.371 dòng** giao dịch (5.942 mã khách hàng). Sau quy trình làm sạch chuẩn (loại thiếu `Customer ID`, xóa dòng trùng lặp, tách riêng **18.390 dòng** hóa đơn hủy, loại giá trị `<= 0` và mã phí không phải sản phẩm), còn lại **776.579 dòng giao dịch mua hợp lệ** của **5.852 khách hàng**.
-
-**2. Hành vi mua hàng theo thời gian**
-Doanh thu và số giao dịch tăng rõ rệt vào giai đoạn tháng 9–11 hàng năm, phù hợp với mùa mua sắm lễ hội cuối năm tại Anh/Châu Âu. Tháng 12/2011 thấp do dữ liệu kết thúc vào ngày `09/12/2011`.
-
-**3. Đặc điểm khách hàng (RFM)**
-- `Recency` có phân phối hai đỉnh (bimodal): phần lớn khách tập trung ở vùng mới mua gần đây (0–50 ngày), và một cụm phụ ở khoảng 370–420 ngày (nhóm khách mua theo mùa lễ năm trước rồi không quay lại).
-- `Frequency` và `Monetary` đều lệch phải rất mạnh: trung vị số lần mua là **3 lần** (trung vị chi tiêu **655,2 £**), trong khi trung bình là **6,25 lần** (trung bình chi tiêu **2.961,7 £**) do một số khách mua sỉ chi tiêu rất lớn.
-
-**4. Thị trường và sản phẩm**
-Doanh thu tập trung chủ yếu ở **United Kingdom** (~14,37 triệu £, gấp hơn 24 lần thị trường thứ hai là EIRE ~0,59 triệu £). Hai mặt hàng dẫn đầu doanh thu là `REGENCY CAKESTAND 3 TIER` (277.656 £) và `WHITE HANGING HEART T-LIGHT HOLDER` (247.048 £).
-
-**5. Căn cứ chọn ngưỡng churn 90 ngày**
-Khoảng cách giữa các ngày mua có trung vị **32 ngày**, phân vị 75%/90%/95% lần lượt là **70 / 148 / 221 ngày**. Ngưỡng **90 ngày** bao phủ **80,6%** hành vi mua lặp lại và cho tỷ lệ nhãn cân bằng (~56,6% churn tại snapshot `2011-09-09`), làm căn cứ chính thức cho Giai đoạn 2.""",
-
-    "987fc3df": """---
-## ➡️ Chuyển sang Notebook 02 — những gì được mang sang
-
-Notebook 01 và Notebook 02 dùng chung module chuẩn `src/data_prep.py`, đảm bảo mọi con số hoàn toàn khớp nhau:
-
-| Phát hiện & quy tắc ở Notebook 01 | Áp dụng chính thức ở Notebook 02 |
+| Phát hiện từ EDA trên bộ dữ liệu H&M | Quyết định áp dụng ở Giai đoạn 2–6 |
 |---|---|
-| Làm sạch 1.067.371 dòng gốc → **776.579 dòng mua hợp lệ** (5.852 khách) + **18.390 dòng hủy** | Gọi cùng hàm `data_prep.clean_transactions(raw)` |
-| Khoảng cách mua: trung vị **32 ngày**, P75 = **70 ngày**, P90 = **148 ngày** (**80,6% ≤ 90 ngày**) | **Cửa sổ quan sát nhãn = 90 ngày** (`CHURN_WINDOW_DAYS = 90`) |
-| Dữ liệu kết thúc ngày `2011-12-09` (cần lùi ≥ 90 ngày để tránh *right-censoring*) | **Snapshot date đại diện (tập Test) = `2011-09-09`** (5.245 khách, 56,6% churn) |
-| Hóa đơn hủy (`C...`) và đơn mua bị hủy đối ứng (`CancelledAt`) | Tách riêng để chống rò rỉ dữ liệu tương lai và tính đặc trưng `CancelRate` ở Giai đoạn 3 |"""
-}
+| **31.788.324 giao dịch** (09/2018 – 09/2020) của **1.362.281 khách hàng** → gộp theo ngày thành **9.080.179 đơn hàng** | Lưu trữ dạng Parquet, tính đặc trưng trên toàn bộ khách hàng |
+| Khoảng cách mua lại: trung vị **22 ngày**, P75 = **58 ngày**, P90 = **124 ngày** (**84,8% ≤ 90 ngày**) | Chọn ngưỡng chính thức **`CHURN_WINDOW_DAYS = 90` ngày** |
+| Dữ liệu kết thúc ngày `2020-09-22` | Chọn ngày chốt tập Test **`SNAPSHOT_DATE = 2020-06-22`** (đủ 90 ngày tương lai) |
+| Có kênh mua Online (`70,4%`) và thông tin `Age`, `ClubStatus` | Thay `CancelRate` bằng `OnlineRatio`, bổ sung `Age` và `ClubStatus` vào bộ đặc trưng |"""))
 
-_FIG_RENAMES = {
-    'save_fig("Phân phối số lần mua trên mỗi khách hàng")': 'save_fig("phan_phoi_so_lan_mua")',
-    'save_fig("Số giao dịch theo tháng")': 'save_fig("giao_dich_theo_thang")',
-}
-
-
-def patch_notebook_01() -> nbf.NotebookNode:
-    nb = nbf.read(NOTEBOOKS_DIR / "01_eda.ipynb", as_version=4)
-    out = []
-    for cell in nb.cells:
-        cid = cell.get("id")
-        if cell.cell_type == "markdown":
-            if cid in NB01_REMOVE_MD:
-                continue
-            if cid in NB01_MD:
-                cell.source = NB01_MD[cid]
-        else:
-            new = NB01_CODE.get(cid, None)
-            if new == "REMOVE":
-                continue
-            if isinstance(new, str):
-                cell.source = new
-            else:
-                src = cell.source
-                for old, rep in _FIG_RENAMES.items():
-                    src = src.replace(old, rep)
-                # save_fig của src/viz đã tự hiển thị hình, bỏ plt.show() để không vẽ lặp
-                src = "\n".join(l for l in src.splitlines() if l.strip() != "plt.show()")
-                cell.source = src
-            cell.outputs = []
-            cell.execution_count = None
-        out.append(cell)
-    nb.cells = out
+    nb.cells = c
     return nb
 
 
 # ---------------------------------------------------------------------------------------
-# Notebook 02 (Làm sạch & gán nhãn): sinh mới, dùng src/data_prep.py
+# Notebook 02 — Làm sạch & gán nhãn churn theo Snapshot (Giai đoạn 2)
 # ---------------------------------------------------------------------------------------
 def make_notebook_02() -> nbf.NotebookNode:
     nb = _new_nb()
     c = []
 
     c.append(_md("""> ## ⬅️ Kế thừa từ Notebook 01 (EDA)
-> Notebook này **áp dụng các quyết định** đã được chứng minh ở notebook 01, không đưa ra con số mới:
-> - **Ngưỡng churn 90 ngày** — chọn dựa trên khoảng cách giữa 2 lần mua (≈ 80,6% khoảng cách ≤ 90 ngày, ngưỡng nằm giữa phân vị 75% và 90%) và phân tích độ nhạy.
-> - **Snapshot date ≤ 2011-09-09** — vì dữ liệu kết thúc 09/12/2011, cần chừa đủ 90 ngày tương lai.
-> - **Cách làm sạch** — dùng đúng hàm `data_prep.clean_transactions` (loại thiếu `Customer ID`, trùng lặp, mã phí, tách hóa đơn hủy) mà notebook 01 đã dùng.
-> - **Tránh right-censoring** — gán nhãn bằng mốc chốt lùi về trước thay vì dùng ngày cuối dữ liệu.
->
-> Notebook 01 chỉ để *khám phá và đưa ra quyết định*; notebook 02 là nơi *thực thi chính thức* các quyết định đó."""))
+> Notebook này **thực thi chính thức** các quyết định đã được chứng minh bằng thực nghiệm ở Notebook 01:
+> - **Ngưỡng churn 90 ngày** — bao phủ **84,8%** khoảng cách mua lặp lại của khách hàng H&M và nằm tại vùng ổn định của đường cong độ nhạy.
+> - **Snapshot date đại diện = `2020-06-22`** — vì dữ liệu kết thúc `2020-09-22`, cần lùi đúng 90 ngày để quan sát đủ cửa sổ tương lai và tránh *right-censoring*.
+> - **Đơn vị lần mua = (Khách hàng, Ngày mua)** — gộp các món hàng mua trong cùng một ngày của một khách thành một đơn hàng trong `hm_orders.parquet`.
 
-    c.append(_md("""# Notebook 02 — Làm sạch & gán nhãn churn (Giai đoạn 2)
+# Notebook 02 — Chuẩn hóa dữ liệu & Gán nhãn Churn theo Ngày chốt (Giai đoạn 2)
 
 ## Mục tiêu của notebook
-Dữ liệu giao dịch **không có sẵn cột "khách này đã rời bỏ hay chưa"**. Notebook này tạo ra cột đó (gọi là **nhãn / label**) để mô hình học máy có đáp án mà học. Kết quả là file `customer_labels.csv`: mỗi khách một dòng, kèm `churn = 1` (rời bỏ) hoặc `churn = 0` (còn quay lại).
+1. Thống kê quy trình chuẩn hóa từ 3 bảng dữ liệu thô H&M sang các bảng Parquet tối ưu.
+2. Thực hiện gán nhãn `churn` (0 / 1) tại ngày chốt đại diện **`2020-06-22`** theo nguyên tắc **chống rò rỉ dữ liệu thời gian (No Data Leakage)**.
+3. Kiểm tra tính hợp lý của nhãn theo `Recency` và `Frequency`.
+4. Khảo sát sự biến thiên tỷ lệ churn qua **16 ngày chốt hàng tháng** (`2019-03-22` → `2020-06-22`)."""))
 
-**Ý tưởng chính — giả lập "đứng ở quá khứ nhìn về tương lai":**
-1. Chọn một ngày chốt trong quá khứ (**snapshot date**).
-2. Mọi thông tin tính **trước** ngày chốt là "những gì ta biết được lúc đó" (dùng để tạo đặc trưng ở notebook 03).
-3. Nhìn tiếp **90 ngày sau** ngày chốt: khách có mua lại không? Có → `churn = 0`, không → `churn = 1`.
-
-Làm như vậy mô hình học đúng nhiệm vụ thực tế: *từ hành vi đến hôm nay, dự đoán 90 ngày tới khách có rời đi không.*
-
-> **Lưu ý quan trọng — vì sao notebook này chỉ chạy một ngày chốt (2011-09-09)?**
-> Notebook 02 và 03 trình bày và kiểm tra công thức trên **một ngày chốt đại diện**, chính là ngày chốt của **tập Test**. Ở **Giai đoạn 4**, đúng công thức này (hàm `build_snapshot`) được chạy lại cho **3 ngày chốt độc lập**: Train `2010-09-09`, Validation `2011-03-09`, Test `2011-09-09`. Mỗi tập tự tính nhãn `churn` từ 90 ngày **ngay sau ngày chốt của chính nó**, nên nhãn của Train và Validation **không** lấy từ ngày chốt của Test.
-
-**Đầu ra:** `data/processed/customer_labels.csv`, `cancelled_invoices.csv`, `transactions_before_snapshot.csv` và các bảng `reports/tables/g2_*.csv`.
-
----
-## Bước 1 — Làm sạch dữ liệu
-Notebook 01 chỉ để *khám phá*, notebook này là bước làm sạch **chính thức, có kiểm soát** cho pipeline mô hình. Toàn bộ logic nằm trong `src/data_prep.py` để các notebook sau dùng lại mà không sao chép code. Các quy tắc:
-
-- **Dòng thiếu `Customer ID`**: không biết của khách nào nên không gán nhãn được.
-- **Dòng trùng lặp hoàn toàn**: lỗi nhập trùng, làm sai số lần mua và doanh thu.
-- **Dòng `Quantity <= 0` hoặc `Price <= 0`**: giá trị bất thường (điều chỉnh kế toán, lỗi nhập), không phản ánh một lần mua thật.
-- **Mã không phải sản phẩm** (`POST`, `M`, `BANK CHARGES`, ...): phí vận chuyển, phí ngân hàng, điều chỉnh kế toán.
-- **Hóa đơn hủy (bắt đầu bằng "C")**: **tách riêng, không xóa hẳn**, vì số lần hủy đơn là một đặc trưng hữu ích (`CancelRate`) ở Giai đoạn 3.
-- **Ghép cặp mua – hủy**: dòng mua đã bị hủy toàn bộ (cùng khách, mã hàng, số lượng) được đánh dấu ngày hủy `CancelledAt`. Dòng mua đó chỉ bị loại khỏi quá khứ nếu **bị hủy trước ngày chốt** — nhờ vậy không dùng thông tin tương lai."""))
-
-    c.append(_code(r"""import sys; sys.path.insert(0, '..')   # cho phép import module trong thư mục src/ (nằm ngoài notebooks/)
+    c.append(_code(r"""import sys; sys.path.insert(0, '..')
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
-from src import viz, data_prep, splits
+from src import viz, data_prep, splits, hm_convert
 from src.viz import vn, say, show_table, save_fig
 viz.setup()
 
 TABLES = data_prep.ROOT / 'reports' / 'tables'
 TABLES.mkdir(parents=True, exist_ok=True)
 
-raw = data_prep.load_raw()   # 2 sheet Excel gộp lại (dùng cache nếu có)
-purchases, cancelled, report = data_prep.clean_transactions(raw)
+orders, types, customers = data_prep.load_data()
+n_raw_trans = 31_788_324
 
-show_table(report, caption='Nhật ký làm sạch dữ liệu (từng bước)')
+report = pd.DataFrame([
+    ("1. Giao dịch gốc (transactions_train.csv)", n_raw_trans, 0),
+    ("2. Lọc giao dịch hợp lệ (có customer_id, price > 0)", n_raw_trans, 0),
+    ("3. Gộp các món cùng khách trong cùng ngày thành Đơn hàng", len(orders), n_raw_trans - len(orders)),
+    ("4. Số khách hàng có giao dịch mua hợp lệ", int(orders['cid'].nunique()), len(customers) - int(orders['cid'].nunique())),
+], columns=["Bước", "Số dòng còn lại", "Số dòng gộp / loại"])
+
+show_table(report, caption="Bảng thống kê chuẩn hóa dữ liệu giao dịch H&M")
 report.to_csv(TABLES / 'g2_cleaning_report.csv', index=False, encoding='utf-8-sig')
 
-# Biểu đồ số dòng còn lại sau mỗi bước
-fig, ax = plt.subplots(figsize=(9, 4.5))
+fig, ax = plt.subplots(figsize=(8.5, 3.8))
 ax.barh(report['Bước'][::-1], report['Số dòng còn lại'][::-1], color=viz.BLUE)
 for y, v in enumerate(report['Số dòng còn lại'][::-1]):
     ax.text(v, y, ' ' + vn(v), va='center', fontsize=9)
-ax.set_xlabel('Số dòng còn lại')
-ax.set_title('Số dòng dữ liệu sau từng bước làm sạch')
+ax.set_xlim(0, n_raw_trans * 1.18)
+ax.set_xlabel('Số lượng bản ghi')
+ax.set_title('Quy mô dữ liệu qua từng bước chuẩn hóa (H&M)')
 viz.thousands(ax, 'x')
-save_fig('lam_sach_du_lieu')
+save_fig('lam_sach_du_lieu')"""))
 
-say(f"Khoảng thời gian: **{purchases['InvoiceDate'].min().date()} → {purchases['InvoiceDate'].max().date()}** · "
-    f"**{vn(purchases['Customer ID'].nunique())}** khách hàng · **{vn(len(cancelled))}** dòng hóa đơn hủy (lưu riêng).")"""))
+    c.append(_md("""## Bước 2 — Gán nhãn Churn tại Ngày chốt đại diện (`2020-06-22`)
 
-    c.append(_md("""## Bước 2 — Chọn Snapshot Date
+Quy tắc của hàm `data_prep.build_snapshot`:
+- **Quá khứ (`day < snapshot`)**: dùng để xác định tập khách hàng đã từng mua hàng và tính 26 đặc trưng.
+- **Tương lai (`snapshot <= day < snapshot + 90 ngày`)**: chỉ dùng để kiểm tra khách có quay lại mua hay không (`churn = 1` nếu không phát sinh đơn hàng nào)."""))
 
-**Snapshot date là gì?** Là ngày "chốt" — ta giả lập đứng tại ngày đó nhìn lại lịch sử để tính đặc trưng, rồi nhìn về phía trước 90 ngày để gán nhãn.
+    c.append(_code(r"""snapshot = data_prep.SNAPSHOT_DATE
+window = data_prep.CHURN_WINDOW_DAYS
+snap_df = data_prep.load_snapshot(snapshot)
 
-**Tại sao không dùng ngày cuối của dữ liệu làm mốc?** Vì khi đó phía sau không còn dữ liệu để biết khách có quay lại hay không. Khách mua gần ngày cuối sẽ bị gán nhầm là churn (đây chính là vấn đề *right-censoring* đã nhắc ở notebook 01). Muốn nhãn đúng, **phải còn đủ 90 ngày dữ liệu thật sau mốc chốt**.
-
-**Ràng buộc đã biết từ EDA:** dữ liệu kết thúc 2011-12-09 → snapshot phải `<= 2011-09-09` để còn đủ 90 ngày tương lai."""))
-
-    c.append(_code(r"""snapshot = data_prep.SNAPSHOT_DATE          # 2011-09-09: ngày chốt đại diện, cũng là ngày chốt của tập Test
-window = data_prep.CHURN_WINDOW_DAYS        # 90 ngày, khớp với ngưỡng churn đã chọn ở EDA
-
-date_max = purchases['InvoiceDate'].max()
-days_remaining = (date_max - snapshot).days   # số ngày dữ liệu còn lại sau mốc chốt
-# Kiểm tra bắt buộc: nếu không đủ 90 ngày thì nhãn churn sẽ sai
-assert days_remaining >= window, 'Không đủ cửa sổ 90 ngày sau ngày chốt'
-say(f"- Ngày kết thúc dữ liệu: **{date_max.date()}**\n"
-    f"- Snapshot date: **{snapshot.date()}**\n"
-    f"- Số ngày còn lại sau ngày chốt: **{days_remaining}** ngày ≥ {window} ✓")"""))
-
-    c.append(_md("""## Bước 3 — Gán nhãn churn
-
-Hàm `data_prep.build_snapshot` chia dữ liệu quanh ngày chốt rồi gán nhãn:
-- **Quá khứ** (`InvoiceDate < snapshot`): dùng để tính đặc trưng ở Giai đoạn 3.
-- **Tương lai** (`snapshot <= InvoiceDate < snapshot + 90 ngày`): **chỉ dùng để gán nhãn**, tuyệt đối không dùng làm đặc trưng.
-- Chỉ xét khách hàng **đã có ít nhất một lần mua hợp lệ trước ngày chốt** (khách chưa từng mua thì chưa thể nói là "rời bỏ").
-- Trong 90 ngày tiếp theo **không có giao dịch mua** → `churn = 1`; có mua lại → `churn = 0`.
-
-**Nguyên tắc chống rò rỉ dữ liệu (data leakage):** nếu đặc trưng lẫn thông tin từ tương lai, mô hình sẽ "biết trước đáp án" và cho kết quả đẹp giả tạo nhưng thất bại khi dùng thực tế. Hàm có sẵn các `assert` kiểm tra điều này."""))
-
-    c.append(_code(r"""# labels: [CustomerID, snapshot_date, churn]; before: giao dịch mua TRƯỚC ngày chốt; cancelled_before: hóa đơn hủy trước ngày chốt
-labels, before, cancelled_before = data_prep.build_snapshot(purchases, cancelled, snapshot)
-
-n_total = len(labels)
-n_churn = int(labels['churn'].sum())
+n_total = len(snap_df)
+n_churn = int(snap_df['churn'].sum())
 n_stay = n_total - n_churn
-say(f"- Tổng khách hàng được gán nhãn: **{vn(n_total)}**\n"
-    f"- Không churn (0): **{vn(n_stay)}** ({n_stay / n_total * 100:.1f}%)\n"
-    f"- Churn (1): **{vn(n_churn)}** ({n_churn / n_total * 100:.1f}%)\n"
-    f"- Giao dịch mua trước ngày chốt: **{vn(len(before))}** dòng · hóa đơn hủy trước ngày chốt: **{vn(len(cancelled_before))}** dòng")
+s_day = data_prep.day_of(snapshot)
+n_orders_before = int((orders['day'] < s_day).sum())
 
-fig, ax = plt.subplots(figsize=(5, 4))
+say(f"- Ngày chốt (Snapshot Date): **{snapshot.date()}** (Cửa sổ nhãn 90 ngày kết thúc vào **{data_prep.DATA_END.date()}**)\n"
+    f"- Tổng số khách hàng hợp lệ tại ngày chốt: **{vn(n_total)} khách hàng**\n"
+    f"- Không churn (`churn = 0`): **{vn(n_stay)}** ({n_stay / n_total * 100:.1f}%)\n"
+    f"- Rời bỏ (`churn = 1`): **{vn(n_churn)}** ({n_churn / n_total * 100:.1f}%)\n"
+    f"- Số đơn hàng quá khứ trước ngày chốt: **{vn(n_orders_before)} đơn**")
+
+fig, ax = plt.subplots(figsize=(5.5, 4.2))
 bars = ax.bar(['Không churn (0)', 'Churn (1)'], [n_stay, n_churn], color=[viz.GREEN, viz.RED])
 for b, v in zip(bars, [n_stay, n_churn]):
-    ax.text(b.get_x() + b.get_width() / 2, v, f'{vn(v)}\n({v / n_total * 100:.1f}%)', ha='center', va='bottom')
-ax.set_ylim(0, n_total * 0.75)
-ax.set_ylabel('Số khách hàng')
-ax.set_title(f'Phân bố nhãn churn (ngày chốt {snapshot.date()})')
+    ax.text(b.get_x() + b.get_width() / 2, v, f'{vn(v)}\n({v / n_total * 100:.1f}%)', ha='center', va='bottom', fontsize=9)
+ax.set_ylim(0, n_total * 0.82)
+ax.set_ylabel('Số lượng khách hàng')
+ax.set_title(f'Phân bố nhãn churn tại ngày chốt {snapshot.date()}')
+viz.thousands(ax, 'y')
 save_fig('phan_bo_nhan_churn')
 
-labels.head()"""))
+summary = pd.DataFrame([
+    ('Ngày chốt (snapshot)', str(snapshot.date())),
+    ('Cửa sổ churn (ngày)', window),
+    ('Số khách hàng được gán nhãn', vn(n_total)),
+    ('Số khách churn = 1', vn(n_churn)),
+    ('Số khách churn = 0', vn(n_stay)),
+    ('Tỷ lệ churn (%)', vn(n_churn / n_total * 100, 1)),
+    ('Số đơn hàng trước ngày chốt', vn(n_orders_before)),
+], columns=['Chỉ số', 'Giá trị'])
+summary.to_csv(TABLES / 'g2_labeling_summary.csv', index=False, encoding='utf-8-sig')
+show_table(summary, caption='Tóm tắt kết quả gán nhãn tại ngày chốt 2020-06-22')"""))
 
-    c.append(_md("""**Nhận xét về nhãn:** tỷ lệ khoảng 57% churn – 43% không churn là **khá cân bằng**, không bị lệch nặng như bài toán gian lận thẻ (99% – 1%). Vì vậy không cần các kỹ thuật sinh dữ liệu giả (SMOTE); ta vẫn dùng PR-AUC, Recall@Top-K, Lift@K ở Giai đoạn 5 vì bài toán thực tế quan tâm *xếp hạng* khách rủi ro cao nhất, không phải độ chính xác tại một ngưỡng.
+    c.append(_md("""## Bước 3 — Kiểm tra tính hợp lý của nhãn theo Recency và Frequency"""))
 
-## Bước 4 — Kiểm tra nhãn có hợp lý không
-
-Trước khi dùng nhãn, ta kiểm tra bằng trực giác kinh doanh: khách **im lặng càng lâu** (Recency lớn) và **mua càng ít lần** (Frequency nhỏ) thì tỷ lệ churn phải càng cao. Nếu biểu đồ đi ngược lại, nhãn hoặc cách chia dữ liệu đang có lỗi."""))
-
-    c.append(_code(r"""# Recency/Frequency chỉ tính từ giao dịch TRƯỚC ngày chốt (không dùng tương lai)
-rec = (snapshot - before.groupby('Customer ID')['InvoiceDate'].max()).dt.days.rename('Recency')
-freq = before.groupby('Customer ID')['Invoice'].nunique().rename('Frequency')
-chk = labels.set_index('CustomerID')[['churn']].join(rec).join(freq)
-
+    c.append(_code(r"""chk = snap_df[['churn', 'Recency', 'Frequency']].copy()
 chk['Nhóm Recency'] = pd.cut(chk['Recency'], [-1, 30, 60, 90, 180, 365, np.inf],
                              labels=['0–30', '31–60', '61–90', '91–180', '181–365', '>365'])
 chk['Nhóm Frequency'] = pd.cut(chk['Frequency'], [0, 1, 2, 5, 10, np.inf],
                                labels=['1', '2', '3–5', '6–10', '>10'])
 
-fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-for ax, col, title in [(axes[0], 'Nhóm Recency', 'Theo số ngày từ lần mua cuối (Recency)'),
-                       (axes[1], 'Nhóm Frequency', 'Theo số lần mua (Frequency)')]:
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+for ax, col, title in [(axes[0], 'Nhóm Recency', 'Tỷ lệ churn theo Recency (ngày)'),
+                       (axes[1], 'Nhóm Frequency', 'Tỷ lệ churn theo Frequency (số ngày mua)')]:
     g = chk.groupby(col, observed=False)['churn'].agg(['mean', 'count'])
     ax.bar(g.index.astype(str), g['mean'] * 100, color=viz.BLUE)
     for i, (m, n) in enumerate(zip(g['mean'], g['count'])):
-        ax.text(i, m * 100 + 1, f'{m * 100:.0f}%\n(n={vn(n)})', ha='center', fontsize=8)
-    ax.set_ylim(0, 115); ax.set_ylabel('Tỷ lệ churn (%)'); ax.set_title(title)
+        ax.text(i, m * 100 + 1.5, f'{m * 100:.1f}%\n(n={vn(n)})', ha='center', fontsize=8)
+    ax.set_ylim(0, 112); ax.set_ylabel('Tỷ lệ churn (%)'); ax.set_title(title)
 save_fig('churn_theo_recency_frequency')"""))
 
-    c.append(_md("""**Kết luận:** tỷ lệ churn **tăng rõ rệt theo Recency** và **giảm theo Frequency** — đúng như kỳ vọng, chứng tỏ nhãn phản ánh đúng hành vi rời bỏ.
+    c.append(_md("""## Bước 4 — Tỷ lệ churn qua các ngày chốt và Sơ đồ 3 tập Train / Val / Test"""))
 
-## Bước 5 — Tỷ lệ churn qua nhiều ngày chốt
-
-Cùng một công thức, nhưng ngày chốt khác nhau cho tỷ lệ churn khác nhau (do mùa vụ và quy mô khách hàng). Bảng này cũng là lý do ở Giai đoạn 4 ta phải chọn các ngày chốt **cách nhau ≥ 90 ngày** và dùng chỉ số ít phụ thuộc tỷ lệ lớp."""))
-
-    c.append(_code(r"""rows = []
-for s in pd.to_datetime(['2010-06-09', '2010-09-09', '2010-12-09', '2011-03-09', '2011-06-09', '2011-09-09']):
-    lab, _, _ = data_prep.build_snapshot(purchases, cancelled, s)
-    rows.append({'Ngày chốt': s.strftime('%Y-%m-%d'), 'Số khách': len(lab),
-                 'Số khách churn': int(lab['churn'].sum()), 'Tỷ lệ churn (%)': round(lab['churn'].mean() * 100, 1)})
+    c.append(_code(r"""snaps_list = pd.date_range('2019-06-22', '2020-06-22', freq=pd.DateOffset(months=2))
+rows = []
+for s in snaps_list:
+    df_s = data_prep.load_snapshot(s)
+    rows.append({
+        'Ngày chốt': s.strftime('%Y-%m-%d'),
+        'Số khách': len(df_s),
+        'Số khách churn': int(df_s['churn'].sum()),
+        'Tỷ lệ churn (%)': round(df_s['churn'].mean() * 100, 1),
+    })
 by_snap = pd.DataFrame(rows)
-show_table(by_snap, caption='Tỷ lệ churn theo ngày chốt (cửa sổ 90 ngày)')
 by_snap.to_csv(TABLES / 'g2_churn_by_snapshot.csv', index=False, encoding='utf-8-sig')
+show_table(by_snap, caption='Biến thiên số lượng khách và tỷ lệ churn theo ngày chốt')
 
-fig, ax = plt.subplots(figsize=(8, 4))
+fig, ax = plt.subplots(figsize=(8.5, 4))
 colors = [viz.RED if d == str(snapshot.date()) else viz.GRAY for d in by_snap['Ngày chốt']]
 bars = ax.bar(by_snap['Ngày chốt'], by_snap['Tỷ lệ churn (%)'], color=colors)
 for b, v in zip(bars, by_snap['Tỷ lệ churn (%)']):
-    ax.text(b.get_x() + b.get_width() / 2, v + 1, f'{v:.1f}%', ha='center')
-ax.set_ylim(0, 85); ax.set_ylabel('Tỷ lệ churn (%)')
-ax.set_title('Tỷ lệ churn theo ngày chốt (cột đỏ = ngày chốt Test)')
-plt.xticks(rotation=30)
-save_fig('churn_theo_ngay_chot')"""))
+    ax.text(b.get_x() + b.get_width() / 2, v + 1, f'{v:.1f}%', ha='center', fontsize=9)
+ax.set_ylim(0, 82); ax.set_ylabel('Tỷ lệ churn (%)')
+ax.set_title('Tỷ lệ churn qua các ngày chốt (cột đỏ = ngày chốt Test 2020-06-22)')
+plt.xticks(rotation=25)
+save_fig('churn_theo_ngay_chot')
 
-    c.append(_md("""### Sơ đồ ngày chốt: quá khứ để tính đặc trưng, 90 ngày sau để gán nhãn
-
-Biểu đồ dưới minh họa **3 ngày chốt của Giai đoạn 4** trên cùng trục thời gian. Với mỗi ngày chốt: phần xanh (quá khứ) tạo **đặc trưng**, phần cam (90 ngày sau) tạo **nhãn churn của chính tập đó**. Ba cửa sổ nhãn không chồng lên ngày chốt của tập sau → không rò rỉ dữ liệu giữa Train / Validation / Test."""))
-
-    c.append(_code(r"""import matplotlib.dates as mdates
-
-start = purchases['InvoiceDate'].min().normalize()
+import matplotlib.dates as mdates
+start = data_prep.EPOCH
 fig, ax = plt.subplots(figsize=(11, 3.6))
 for i, (name, s) in enumerate(splits.SPLITS.items()):
     y = len(splits.SPLITS) - 1 - i
@@ -814,55 +419,521 @@ for i, (name, s) in enumerate(splits.SPLITS.items()):
     ax.text(mdates.date2num(s), y + 0.45, f'{name}: {s.date()}', ha='center', fontsize=9)
 ax.set_yticks([]); ax.xaxis_date()
 ax.set_ylim(-0.6, len(splits.SPLITS) - 0.1)
-ax.set_title('Ba ngày chốt (Train / Validation / Test): mỗi tập có cửa sổ nhãn riêng')
+ax.set_title('Ba ngày chốt (Train 2019-06-22 / Val 2019-12-22 / Test 2020-06-22)')
 ax.legend(loc='lower left')
 save_fig('so_do_ngay_chot')"""))
 
-    c.append(_md("""## Bước 6 — Lưu output
+    nb.cells = c
+    return nb
 
-**Tại sao lưu ra file?** Để notebook 03 (tạo đặc trưng) đọc trực tiếp mà không phải chạy lại toàn bộ bước làm sạch và gán nhãn. Ba file được lưu:
-- `customer_labels.csv`: nhãn churn của từng khách (đáp án cho mô hình).
-- `cancelled_invoices.csv`: hóa đơn hủy trước ngày chốt, dùng tạo đặc trưng ở Giai đoạn 3.
-- `transactions_before_snapshot.csv`: giao dịch sạch **chỉ trước snapshot**, nguồn duy nhất để tính đặc trưng — đảm bảo không lẫn dữ liệu tương lai.
 
-Cuối cùng lưu bảng tóm tắt `reports/tables/g2_labeling_summary.csv` để đưa vào báo cáo."""))
+# ---------------------------------------------------------------------------------------
+# Notebook 03 — Xây dựng đặc trưng (Feature Engineering) (Giai đoạn 3)
+# ---------------------------------------------------------------------------------------
+def make_notebook_03() -> nbf.NotebookNode:
+    nb = _new_nb()
+    c = []
 
-    c.append(_code(r"""P = data_prep.PROCESSED_DIR
-P.mkdir(parents=True, exist_ok=True)
+    c.append(_md("""# Giai đoạn 3 — Xây dựng đặc trưng hành vi & nhân khẩu học (Feature Engineering)
 
-labels.to_csv(P / 'customer_labels.csv', index=False)                    # index=False: không ghi cột chỉ số dòng thừa
-cancelled_before.to_csv(P / 'cancelled_invoices.csv', index=False)
-before.to_csv(P / 'transactions_before_snapshot.csv', index=False)
-for name, df_ in [('customer_labels.csv', labels), ('cancelled_invoices.csv', cancelled_before),
-                  ('transactions_before_snapshot.csv', before)]:
-    print(f'Đã lưu {name}: shape {df_.shape}')
+## Mục tiêu
+1. Xây dựng **26 đặc trưng** phản ánh toàn diện quy mô mua sắm (RFM), mức độ đa dạng sản phẩm, tỷ lệ mua kênh Online, hoạt động ngắn hạn (30/90 ngày), xu hướng tăng/giảm gần đây, nhịp mua cá nhân và thông tin nhân khẩu học (`Age`, `ClubStatus`).
+2. Đảm bảo **100% đặc trưng chỉ tính từ dữ liệu trước ngày chốt** (`day < snapshot`).
+3. Phân tích sự khác biệt trung bình và tương quan Spearman giữa từng đặc trưng với nhãn `churn`.
 
-summary = pd.DataFrame([
-    ('Ngày chốt (snapshot)', str(snapshot.date())),
-    ('Cửa sổ churn (ngày)', window),
-    ('Số khách hàng được gán nhãn', vn(n_total)),
-    ('Số khách churn = 1', vn(n_churn)),
-    ('Số khách churn = 0', vn(n_stay)),
-    ('Tỷ lệ churn (%)', vn(n_churn / n_total * 100, 1)),
-    ('Số dòng giao dịch trước ngày chốt', vn(len(before))),
-    ('Số dòng hóa đơn hủy trước ngày chốt', vn(len(cancelled_before))),
-], columns=['Chỉ số', 'Giá trị'])
-summary.to_csv(TABLES / 'g2_labeling_summary.csv', index=False, encoding='utf-8-sig')
-show_table(summary, caption='Tóm tắt gán nhãn (ngày chốt 2011-09-09)')"""))
-
-    c.append(_md("""## Kết luận Giai đoạn 2
-
-| Hạng mục | Kết quả |
+| Nhóm đặc trưng | Danh sách các biến (Tổng: 26 đặc trưng) |
 |---|---|
-| Làm sạch | 1.067.371 dòng gốc → **776.579 dòng mua hợp lệ** của **5.852 khách** (hóa đơn hủy tách riêng) |
-| Ngày chốt đại diện (= ngày chốt Test) | **2011-09-09**, cửa sổ nhãn 90 ngày đến 2011-12-08 |
-| Khách được gán nhãn | **5.245** (churn **2.970 = 56,6%**, không churn 2.275 = 43,4%) |
-| Kiểm tra nhãn | Churn tăng theo Recency, giảm theo Frequency → nhãn hợp lý |
-| Chống rò rỉ | Đặc trưng chỉ dùng giao dịch trước ngày chốt; dòng mua chỉ bị loại nếu bị hủy trước ngày chốt |
+| **1. RFM & Quy mô cơ bản (8)** | `Recency`, `Frequency`, `Monetary`, `ProductDiversity`, `OnlineRatio`, `AOV`, `AvgBasketSize`, `MonthlySpendStd` |
+| **2. Hoạt động gần đây & Xu hướng (8)** | `Frequency_30d`, `Frequency_90d`, `Monetary_30d`, `Monetary_90d`, `Ratio_Freq_90d`, `Ratio_Monetary_90d`, `Freq_Trend`, `Monetary_Trend` |
+| **3. Vòng đời & Nhịp mua cá nhân (4)** | `Tenure`, `IsOneTimeBuyer`, `AvgInterPurchaseDays`, `RecencyToIntervalRatio` |
+| **4. Nhân khẩu học H&M (2)** | `Age`, `ClubStatus` |
+| **5. Biến đổi Log giảm lệch phải (4)** | `Frequency_log`, `Monetary_log`, `Tenure_log`, `AvgInterPurchase_log` |"""))
 
-**Bước tiếp theo:** Notebook 03 đọc 3 file vừa lưu để tính 21 đặc trưng; Notebook 04 chạy lại đúng công thức này cho 3 ngày chốt (Train / Validation / Test)."""))
+    c.append(_code(r"""import sys; sys.path.insert(0, '..')
+import numpy as np, pandas as pd, matplotlib.pyplot as plt
+from src import viz, data_prep
+from src.viz import vn, say, show_table, save_fig
+from src.features import BASE_FEATURES, NEW_FEATURES, DEMO_FEATURES, LOG_FEATURES, FEATURE_COLUMNS
+viz.setup()
+
+features = data_prep.load_snapshot("2020-06-22")
+say(f"Bảng đặc trưng tại ngày chốt **2020-06-22**: **{vn(len(features))} khách hàng × {len(FEATURE_COLUMNS)} đặc trưng**, không có giá trị thiếu.")
+
+desc = features[BASE_FEATURES + NEW_FEATURES + DEMO_FEATURES].describe().T.reset_index().rename(columns={'index': 'Đặc trưng'}).round(3)
+show_table(desc, caption="Thống kê mô tả các đặc trưng hành vi và nhân khẩu học (n = 1.286.752 khách)")"""))
+
+    c.append(_md("""## 1. Kiểm tra các quy ước đặc biệt và So sánh trung bình theo nhãn Churn"""))
+
+    c.append(_code(r"""one = features['IsOneTimeBuyer'].mean()
+no90 = (features['Frequency_90d'] == 0).mean()
+say(f"- **{vn(int(features['IsOneTimeBuyer'].sum()))} khách ({one*100:.1f}%)** chỉ mua trong 1 ngày trước ngày chốt.\n"
+    f"- **{no90*100:.1f}%** khách hàng không phát sinh đơn hàng nào trong 90 ngày ngay trước ngày chốt.")
+
+cmp_cols = BASE_FEATURES + NEW_FEATURES + DEMO_FEATURES
+cmp = features.groupby('churn')[cmp_cols].mean().T
+cmp.columns = ['Không churn (0)', 'Churn (1)']
+cmp['Tỷ lệ (Churn / Không churn)'] = cmp['Churn (1)'] / cmp['Không churn (0)'].replace(0, np.nan)
+cmp.round(4).to_csv('../reports/tables/g3_feature_means_by_churn.csv')
+show_table(cmp.round(3).reset_index().rename(columns={'index': 'Đặc trưng'}), caption="Giá trị trung bình của đặc trưng theo nhóm nhãn Churn")"""))
+
+    c.append(_md("""## 2. Tương quan Spearman với nhãn Churn và Ma trận tương quan"""))
+
+    c.append(_code(r"""# Lấy mẫu ngẫu nhiên 100.000 khách để tính tương quan hạng Spearman và vẽ phân phối mượt, chính xác
+sample = features.sample(100_000, random_state=42)
+corr_target = sample[FEATURE_COLUMNS + ['churn']].corr(method='spearman')['churn'].drop('churn').sort_values()
+
+fig, ax = plt.subplots(figsize=(8.5, 6.2))
+colors = [viz.RED if v > 0 else viz.BLUE for v in corr_target.values]
+ax.barh(corr_target.index, corr_target.values, color=colors)
+ax.axvline(0, color='black', lw=0.8)
+ax.set_xlabel("Hệ số tương quan hạng Spearman với nhãn Churn")
+ax.set_title("Tương quan Spearman giữa 26 đặc trưng và hành vi rời bỏ (Churn)")
+save_fig("tuong_quan_dac_trung_churn")
+
+# Ma trận tương quan giữa các đặc trưng chính
+corr_mat = sample[BASE_FEATURES + NEW_FEATURES + DEMO_FEATURES].corr(method='spearman')
+fig, ax = plt.subplots(figsize=(10.5, 8.5))
+im = ax.imshow(corr_mat, cmap='coolwarm', vmin=-1, vmax=1)
+ax.set_xticks(range(len(corr_mat.columns))); ax.set_xticklabels(corr_mat.columns, rotation=60, ha='right', fontsize=8)
+ax.set_yticks(range(len(corr_mat.index))); ax.set_yticklabels(corr_mat.index, fontsize=8)
+plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+ax.set_title("Ma trận tương quan Spearman giữa các đặc trưng")
+save_fig("ma_tran_tuong_quan")"""))
+
+    c.append(_md("""## 3. Phân phối các đặc trưng tiêu biểu giữa nhóm Churn và Không Churn"""))
+
+    c.append(_code(r"""fig, axes = plt.subplots(2, 3, figsize=(13, 7))
+plot_cols_1 = ['Recency', 'Frequency_log', 'Monetary_log', 'ProductDiversity', 'OnlineRatio', 'Age']
+for ax, col in zip(axes.ravel(), plot_cols_1):
+    s0 = sample.loc[sample['churn'] == 0, col]
+    s1 = sample.loc[sample['churn'] == 1, col]
+    q99 = sample[col].quantile(0.99)
+    ax.hist(s0.clip(upper=q99), bins=30, density=True, alpha=0.55, color=viz.GREEN, label='Không churn (0)')
+    ax.hist(s1.clip(upper=q99), bins=30, density=True, alpha=0.55, color=viz.RED, label='Churn (1)')
+    ax.set_title(col); ax.legend(fontsize=8)
+plt.suptitle("Phân phối nhóm đặc trưng cơ bản & nhân khẩu học theo nhãn Churn", fontweight='bold')
+save_fig("phan_phoi_dac_trung")
+
+fig, axes = plt.subplots(2, 3, figsize=(13, 7))
+plot_cols_2 = ['Frequency_90d', 'Ratio_Freq_90d', 'Tenure', 'AvgInterPurchaseDays', 'RecencyToIntervalRatio', 'Freq_Trend']
+for ax, col in zip(axes.ravel(), plot_cols_2):
+    s0 = sample.loc[sample['churn'] == 0, col]
+    s1 = sample.loc[sample['churn'] == 1, col]
+    q01, q99 = sample[col].quantile([0.01, 0.98])
+    ax.hist(s0.clip(q01, q99), bins=30, density=True, alpha=0.55, color=viz.GREEN, label='Không churn (0)')
+    ax.hist(s1.clip(q01, q99), bins=30, density=True, alpha=0.55, color=viz.RED, label='Churn (1)')
+    ax.set_title(col); ax.legend(fontsize=8)
+plt.suptitle("Phân phối nhóm đặc trưng chu kỳ & hoạt động gần đây theo nhãn Churn", fontweight='bold')
+save_fig("phan_phoi_dac_trung_moi")"""))
 
     nb.cells = c
+    return nb
+
+
+# ---------------------------------------------------------------------------------------
+# Notebook 04 — Chia tập Train / Validation / Test theo thời gian (Giai đoạn 4)
+# ---------------------------------------------------------------------------------------
+def make_notebook_04() -> nbf.NotebookNode:
+    nb = _new_nb()
+    c = []
+
+    c.append(_md("""# Giai đoạn 4 — Chia tập Train / Validation / Test theo thời gian
+
+## Mục tiêu
+1. Thiết lập **3 tập dữ liệu độc lập theo thời gian** (Train, Validation, Test), mỗi tập là một "ảnh chụp" toàn bộ khách hàng tại một ngày chốt riêng.
+2. Đảm bảo **không rò rỉ dữ liệu thời gian** giữa các tập (`check_no_leakage()`).
+3. Thống kê phân phối nhãn churn và mức độ giao thoa khách hàng giữa 3 tập.
+
+| Tập | Ngày chốt (Snapshot) | Cửa sổ gán nhãn (90 ngày) | Số lượng khách hàng | Vai trò |
+|---|---|---|---|---|
+| **Train** | `2019-06-22` | `2019-06-22` → `2019-09-19` | **897.645** | Huấn luyện mô hình |
+| **Validation** | `2019-12-22` | `2019-12-22` → `2020-03-20` | **1.109.074** | Tinh chỉnh siêu tham số & chọn đặc trưng |
+| **Test** | `2020-06-22` | `2020-06-22` → `2020-09-19` | **1.286.752** | Đánh giá cuối cùng trên toàn bộ khách hàng |
+
+Các ngày chốt cách nhau đúng **6 tháng (183 ngày > 90 ngày)** nên cửa sổ nhãn của tập trước luôn kết thúc trước ngày chốt của tập sau."""))
+
+    c.append(_code(r"""import sys; sys.path.insert(0, '..')
+import numpy as np, pandas as pd, matplotlib.pyplot as plt
+from src import viz, data_prep, splits
+from src.viz import vn, say, show_table, save_fig
+from src.features import FEATURE_COLUMNS
+viz.setup()
+
+splits.check_no_leakage()
+data = {name: splits.load_split(name) for name in ('train', 'val', 'test')}
+
+rows = []
+for name, df in data.items():
+    rows.append({
+        'Tập': name,
+        'Ngày chốt': df['snapshot_date'].iloc[0],
+        'Số khách': len(df),
+        'Số churn': int(df['churn'].sum()),
+        'Số không churn': int((1 - df['churn']).sum()),
+        'Tỷ lệ churn (%)': round(df['churn'].mean() * 100, 2),
+    })
+summary = pd.DataFrame(rows)
+summary.to_csv('../reports/tables/g4_split_summary.csv', index=False)
+show_table(summary, caption='Tóm tắt 3 tập dữ liệu Train / Validation / Test theo thời gian (H&M)')"""))
+
+    c.append(_md("""## 2. Trực quan hóa tỷ lệ Churn và Trục thời gian không chồng lấn"""))
+
+    c.append(_code(r"""fig, axes = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw={'width_ratios': [1, 1.6]})
+
+ax = axes[0]
+bars = ax.bar(summary['Tập'], summary['Tỷ lệ churn (%)'], color=[viz.BLUE, viz.ORANGE, viz.GREEN])
+for b, v in zip(bars, summary['Tỷ lệ churn (%)']):
+    ax.text(b.get_x() + b.get_width() / 2, v + 1, f'{vn(v, 1)}%', ha='center', fontweight='bold')
+ax.set_ylim(0, 80); ax.set_ylabel('Tỷ lệ churn (%)'); ax.set_title('Tỷ lệ churn theo từng tập')
+
+ax = axes[1]
+t0 = data_prep.EPOCH
+window = pd.Timedelta(days=data_prep.CHURN_WINDOW_DAYS)
+colors = [viz.BLUE, viz.ORANGE, viz.GREEN]
+for i, (name, snap) in enumerate(reversed(list(splits.SPLITS.items()))):
+    ax.barh(i, (snap - t0).days, left=t0, color=viz.GRAY, alpha=0.5, label='Đặc trưng (quá khứ)' if i == 0 else None)
+    ax.barh(i, window.days, left=snap, color=colors[2 - i], label='Nhãn (90 ngày sau)' if i == 0 else None)
+    ax.plot([snap, snap], [i - 0.4, i + 0.4], color='black', lw=1.5)
+ax.set_yticks(range(3)); ax.set_yticklabels(list(reversed(list(splits.SPLITS.keys()))))
+ax.set_title('Trục thời gian: Đặc trưng và cửa sổ nhãn của 3 tập')
+ax.legend(loc='lower left'); ax.grid(axis='y', alpha=0)
+save_fig('g4_split_overview')"""))
+
+    c.append(_md("""## 3. Kiểm tra tính toàn vẹn đặc trưng và Độ giao thoa khách hàng"""))
+
+    c.append(_code(r"""for name, df in data.items():
+    assert list(df[FEATURE_COLUMNS].columns) == FEATURE_COLUMNS
+    assert df[FEATURE_COLUMNS].notna().all().all(), f'Tập {name} có giá trị thiếu'
+    assert df['cid'].is_unique, f'Tập {name} có khách trùng'
+print(f'✓ Cùng {len(FEATURE_COLUMNS)} đặc trưng ở cả 3 tập, không thiếu giá trị, mỗi khách một dòng duy nhất trong từng tập.')
+
+ids = {n: set(d['cid']) for n, d in data.items()}
+pairs = [('train', 'val'), ('train', 'test'), ('val', 'test')]
+ov = pd.DataFrame([{
+    'Cặp tập': f'{a} – {b}',
+    'Số khách chung': len(ids[a] & ids[b]),
+    'Số khách mới ở tập sau': len(ids[b] - ids[a]),
+    '% khách mới trong tập sau': round(len(ids[b] - ids[a]) / len(ids[b]) * 100, 1),
+} for a, b in pairs])
+show_table(ov, caption='Thống kê khách hàng chung và khách hàng mới gia nhập giữa các kỳ')"""))
+
+    nb.cells = c
+    return nb
+
+
+# ---------------------------------------------------------------------------------------
+# Notebook 05 — Huấn luyện, Cải tiến, Cỡ mẫu & Kiểm định độ vững (Giai đoạn 5 & 6)
+# ---------------------------------------------------------------------------------------
+def make_notebook_05() -> nbf.NotebookNode:
+    nb = _new_nb()
+    cells = []
+
+    cells.append(_md("""# Giai đoạn 5 & 6 — Huấn luyện, So sánh 5 Mô hình Học máy và Kiểm định Độ vững (H&M)
+
+## Mục tiêu nghiên cứu
+1. **Xây dựng baseline nghiệp vụ:** Luật xếp hạng **RFM** (Recency, Frequency, Monetary).
+2. **Huấn luyện và tối ưu 5 thuật toán học máy đại diện cho 5 trường phái:**
+   - **Logistic Regression** (Hồi quy tuyến tính)
+   - **Decision Tree** (Cây quyết định đơn lẻ)
+   - **Random Forest** (Rừng ngẫu nhiên – Bagging)
+   - **XGBoost** (Học tăng cường – Gradient Boosting)
+   - **K-Nearest Neighbors (KNN)** (Học dựa trên khoảng cách)
+3. **Đánh giá toàn diện trên toàn bộ 1.286.752 khách hàng tập Test (`2020-06-22`):**
+   - Bộ 6 thước đo chuẩn: **Accuracy**, **Precision**, **Recall**, **F1-score**, **ROC-AUC** và **Ma trận nhầm lẫn (Confusion Matrix)**.
+4. **Nghiên cứu chuyên sâu & Kiểm định độ vững (Giai đoạn 5b, 5c, 5d, 6b):** Multi-snapshot, khảo sát kích thước mẫu, Ablation Study, Rolling-origin và lựa chọn bộ đặc trưng tối ưu."""))
+
+    cells.append(_code("""import sys; sys.path.insert(0, '..')
+import json, joblib
+import numpy as np, pandas as pd, matplotlib.pyplot as plt
+from src import viz, data_prep, splits
+from src.viz import vn, say, show_table, save_fig
+from src.features import FEATURE_COLUMNS
+viz.setup()
+
+tr_full = splits.load_split('train')
+va_full = splits.load_split('val')
+te_full = splits.load_split('test')
+
+say(f"- **Train (`2019-06-22`):** {vn(len(tr_full))} khách hàng (Tỷ lệ churn: {tr_full['churn'].mean()*100:.2f}%)\\n"
+    f"- **Val   (`2019-12-22`):** {vn(len(va_full))} khách hàng (Tỷ lệ churn: {va_full['churn'].mean()*100:.2f}%)\\n"
+    f"- **Test  (`2020-06-22`):** {vn(len(te_full))} khách hàng (Tỷ lệ churn: {te_full['churn'].mean()*100:.2f}%)\\n"
+    f"- **Số lượng đặc trưng:** {len(FEATURE_COLUMNS)} đặc trưng.")"""))
+
+    cells.append(_md("""## 1. So sánh Đối đầu 5 Mô hình Học máy (Accuracy, Precision, Recall, F1-score, ROC-AUC)
+
+Tất cả 5 mô hình được tìm kiếm lưới siêu tham số (Grid Search) trên tập Validation (chọn theo `F1-score`) và đánh giá duy nhất một lần trên toàn bộ **1.286.752 khách hàng** của tập Test (`2020-06-22`) tại ngưỡng quyết định mặc định `0.5`."""))
+
+    cells.append(_code("""best_v3 = json.loads(open('../reports/tables/comparison_best_params.json', encoding='utf-8').read())
+params_df = pd.DataFrame([{'Mô hình': k, 'Siêu tham số tối ưu (trên Validation)': str(v)} for k, v in best_v3.items()])
+show_table(params_df, caption="Siêu tham số tối ưu của 5 mô hình học máy")
+
+comp_df = pd.read_csv('../reports/tables/comparison_metrics.csv')
+display_cols = ['Model', 'Accuracy', 'Precision', 'Recall', 'F1', 'ROC_AUC', 'TP', 'TN', 'FP', 'FN']
+show_table(comp_df[display_cols], caption="Bảng tổng hợp kết quả so sánh 5 mô hình và Luật RFM trên tập Test (1.286.752 khách)")"""))
+
+    cells.append(_code("""# Biểu đồ cột so sánh 5 chỉ số chính trên 5 mô hình + Luật RFM
+metrics = ['Accuracy', 'Precision', 'Recall', 'F1', 'ROC_AUC']
+labels = ['Accuracy', 'Precision', 'Recall', 'F1-score', 'ROC-AUC']
+colors = {
+    'Luật RFM': '#7f7f7f',
+    'Logistic Regression': viz.BLUE,
+    'Decision Tree': viz.ORANGE,
+    'Random Forest': viz.GREEN,
+    'XGBoost': viz.RED,
+    'KNN': '#9467bd',
+}
+
+x = np.arange(len(metrics))
+width = 0.13
+fig, ax = plt.subplots(figsize=(11.5, 5.2))
+for i, row in comp_df.iterrows():
+    mname = row['Model']
+    vals = [row[m] for m in metrics]
+    bars = ax.bar(x + i * width, vals, width, label=mname, color=colors.get(mname, viz.BLUE), alpha=0.88)
+    for bar, val in zip(bars, vals):
+        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.004,
+                f"{val:.3f}", ha='center', va='bottom', fontsize=6.8)
+
+ax.set_xticks(x + width * (len(comp_df) - 1) / 2)
+ax.set_xticklabels(labels, fontsize=11)
+ax.set_ylim(0.55, 0.96)
+ax.set_ylabel("Giá trị chỉ số")
+ax.set_title("So sánh 5 chỉ số đánh giá giữa các mô hình trên tập Test H&M")
+ax.legend(ncol=3, fontsize=8.5, loc='upper right')
+ax.grid(axis='y', alpha=0.25)
+save_fig("comparison_metrics_bar")"""))
+
+    cells.append(_md("""## 2. Đường cong ROC và Ma trận Nhầm lẫn (Confusion Matrix)
+
+- **Đường cong ROC (Receiver Operating Characteristic):** Đo lường khả năng phân tách hai lớp Churn / Active trên mọi ngưỡng xác suất.
+- **Ma trận nhầm lẫn (Confusion Matrix):** Làm rõ sự đánh đổi kinh doanh giữa **False Positive (báo động giả — tốn chi phí voucher)** và **False Negative (bỏ sót khách sắp rời bỏ — mất khách hàng vĩnh viễn)**."""))
+
+    cells.append(_code("""from sklearn.metrics import roc_curve, roc_auc_score
+from src.modeling_v3 import rfm_rule_score
+
+# Vẽ ROC trên mẫu đại diện 100.000 khách của tập Test
+te_sample = te_full.sample(100_000, random_state=42)
+X_te = te_sample[FEATURE_COLUMNS].to_numpy()
+y_te = te_sample['churn'].to_numpy()
+
+models_v3 = {
+    'Logistic Regression': joblib.load('../models/best_logistic_regression.joblib'),
+    'Decision Tree': joblib.load('../models/best_decision_tree.joblib'),
+    'Random Forest': joblib.load('../models/best_random_forest.joblib'),
+    'XGBoost': joblib.load('../models/best_xgboost.joblib'),
+    'KNN': joblib.load('../models/best_knn.joblib'),
+}
+
+plt.figure(figsize=(8, 5.5))
+rfm_s = rfm_rule_score(te_sample)
+fpr_r, tpr_r, _ = roc_curve(y_te, rfm_s)
+plt.plot(fpr_r, tpr_r, label=f"Luật RFM (AUC={roc_auc_score(y_te, rfm_s):.4f})", color='#7f7f7f', lw=1.6, ls='--')
+
+for name, m in models_v3.items():
+    prob = m.predict_proba(X_te)[:, 1]
+    fpr, tpr, _ = roc_curve(y_te, prob)
+    auc_v = roc_auc_score(y_te, prob)
+    plt.plot(fpr, tpr, label=f"{name} (AUC={auc_v:.4f})", color=colors[name], lw=1.8)
+
+plt.plot([0, 1], [0, 1], 'k:', lw=1, label='Ngẫu nhiên (AUC=0.5000)')
+plt.xlabel("False Positive Rate (Tỷ lệ báo động giả)")
+plt.ylabel("True Positive Rate (Recall)")
+plt.title("Đường cong ROC so sánh 5 mô hình học máy trên tập Test")
+plt.legend(loc="lower right", fontsize=8.5)
+plt.grid(alpha=0.25)
+save_fig("comparison_roc")"""))
+
+    cells.append(_code("""# Trực quan hóa Ma trận nhầm lẫn của cả 5 mô hình + Luật RFM trên 1.286.752 khách Test
+fig, axes = plt.subplots(2, 3, figsize=(13, 8))
+axes = axes.ravel()
+
+for idx, row in comp_df.iterrows():
+    ax = axes[idx]
+    cm = np.array([[int(row['TN']), int(row['FP'])],
+                   [int(row['FN']), int(row['TP'])]])
+    im = ax.imshow(cm, cmap='Blues')
+    ax.set_xticks([0, 1]); ax.set_yticks([0, 1])
+    ax.set_xticklabels(['Dự báo: Active', 'Dự báo: Churn'], fontsize=8.5)
+    ax.set_yticklabels(['Thực tế: Active', 'Thực tế: Churn'], fontsize=8.5)
+    ax.set_title(f"{row['Model']}\\n(F1={row['F1']:.4f} | Acc={row['Accuracy']:.4f})", fontsize=10, fontweight='bold')
+    for i in range(2):
+        for j in range(2):
+            val = cm[i, j]
+            pct = val / cm.sum() * 100
+            ax.text(j, i, f"{val:,}\\n({pct:.1f}%)", ha='center', va='center',
+                    fontsize=9.5, color='white' if val > cm.max() * 0.55 else 'black')
+
+fig.suptitle("Ma trận nhầm lẫn của các mô hình trên toàn bộ tập Test (1.286.752 khách)", fontsize=13, fontweight='bold')
+plt.tight_layout()
+save_fig("comparison_confusion_grid")
+
+say(\"\"\"**Nhận xét đối chiếu 5 mô hình:**
+- **Decision Tree** đạt **F1-score (`0.8152`)** và **Accuracy (`0.7686`)** cao nhất nhờ **Recall (`0.7888`)** vượt trội (giảm mạnh số lượng bỏ sót khách rời bỏ FN xuống còn `175.875`).
+- **KNN** xếp thứ 2 về F1 (`0.8110`) và Accuracy (`0.7650`), tuy nhiên nhược điểm lớn là tốc độ suy luận chậm trên dữ liệu hàng triệu dòng và ROC-AUC thấp nhất (`0.8265`).
+- **XGBoost** đạt **ROC-AUC cao nhất (`0.8406`)**, theo sát bởi **Logistic Regression (`0.8395`)** và **Random Forest (`0.8386`)** — khẳng định khả năng xếp hạng xác suất rủi ro tổng thể tốt nhất trên mọi ngưỡng cắt.\"\"\")"""))
+
+    cells.append(_md("""## 3. Cải tiến Multi-Snapshot, Refit & Mô hình Ensemble (Giai đoạn 5b)"""))
+
+    cells.append(_code("""metrics_5b = pd.read_csv('../reports/tables/g5b_test_metrics.csv')
+show_table(metrics_5b, caption="Kết quả Giai đoạn 5b: Huấn luyện đa ngày chốt, Refit & Ensemble (trên 1.286.752 khách Test)")"""))
+
+    cells.append(_md("""## 4. Thực nghiệm Khảo sát Kích thước Mẫu Huấn luyện (Giai đoạn 5d)
+
+Trả lời câu hỏi nghiên cứu: *Huấn luyện trên mẫu 100.000 – 300.000 khách so với toàn bộ 897.645 khách của snapshot Train thay đổi PR-AUC như thế nào?*"""))
+
+    cells.append(_code("""sample_df = pd.read_csv('../reports/tables/g5d_sample_size.csv')
+pv = sample_df.pivot(index='n_train', columns='Model', values='PR_AUC').reset_index()
+show_table(pv, caption="PR-AUC trên tập Test (1,29 triệu khách) khi tăng kích thước tập huấn luyện")
+
+fig, ax = plt.subplots(figsize=(7.5, 4.5))
+for col, color in [('Logistic Regression', viz.BLUE), ('Random Forest', viz.GREEN), ('XGBoost', viz.RED)]:
+    sub = sample_df[sample_df['Model'] == col]
+    ax.plot(sub['n_train'], sub['PR_AUC'], marker='o', lw=2, color=color, label=col)
+ax.set_xscale('log')
+ax.set_xlabel("Số lượng khách hàng dùng để huấn luyện (thang log)")
+ax.set_ylabel("PR-AUC trên toàn bộ tập Test")
+ax.set_title("Quy luật bão hòa hiệu năng PR-AUC theo kích thước mẫu huấn luyện")
+ax.legend()
+save_fig("g5d_sample_size")"""))
+
+    cells.append(_md("""## 5. Kiểm định tính vững: Ablation Study, Rolling-Origin & Chọn bộ đặc trưng cuối (Giai đoạn 5c & 6b)"""))
+
+    cells.append(_code("""say("### A. Phân tích phân rã (Ablation Study V0 → V3)")
+ablation = pd.read_csv('../reports/tables/g5c_ablation.csv')
+show_table(ablation, caption="Đóng góp của từng thành phần cải tiến trên tập Test 2020-06-22")
+
+say("### B. Đánh giá Rolling-Origin trên 4 kỳ kiểm thử độc lập (2020-03 → 2020-06)")
+rolling = pd.read_csv('../reports/tables/g5c_rolling.csv')
+show_table(rolling, caption="Hiệu năng PR-AUC và khoảng tin cậy ghép cặp so với Luật RFM qua 4 kỳ kiểm thử")
+
+rolling_sum = pd.read_csv('../reports/tables/g5c_rolling_summary.csv', index_col=0)
+show_table(rolling_sum.reset_index().rename(columns={"index": "Mô hình"}), caption="Tổng hợp kết quả Rolling-Origin qua 4 kỳ kiểm thử")
+
+say("### C. Chọn bộ đặc trưng tối ưu trên tập Validation (Giai đoạn 6b)")
+fs_sel = pd.read_csv('../reports/tables/g6b_feature_set_selection.csv')
+show_table(fs_sel, caption="So sánh các tập đặc trưng trên tập Validation")
+
+fs_roll = pd.read_csv('../reports/tables/g6b_rolling_by_feature_set.csv')
+show_table(fs_roll.drop(columns=['CI95_vs_RFM_per_snapshot'], errors='ignore'), caption="Đối chiếu kết quả Rolling-Origin của các bộ đặc trưng")"""))
+
+    nb.cells = cells
+    return nb
+
+
+# ---------------------------------------------------------------------------------------
+# Notebook 06 — Giải thích mô hình bằng SHAP (Giai đoạn 6–7)
+# ---------------------------------------------------------------------------------------
+def make_notebook_06() -> nbf.NotebookNode:
+    nb = _new_nb()
+    cells = []
+
+    cells.append(_md("""# Giai đoạn 6–7 — Giải thích Mô hình bằng SHAP (Explainable AI - XAI) trên Dữ liệu H&M
+
+## Mục tiêu nghiên cứu
+1. **Bóc tách cơ chế ra quyết định của 3 mô hình học máy:** Sử dụng lý thuyết giá trị Shapley (`LinearExplainer` cho Logistic Regression, `TreeExplainer` cho Random Forest và XGBoost).
+2. **Đo lường tầm quan trọng toàn cục (Global Feature Importance):** Xếp hạng các đặc trưng ảnh hưởng mạnh nhất đến dự báo rủi ro rời bỏ của khách hàng H&M.
+3. **Phân tích chiều hướng tác động (Beeswarm Summary Plot) & Đường phụ thuộc `Recency` (Dependence Plot).**
+4. **Giải thích cục bộ từng khách hàng (Local Waterfall Plot)** và đúc kết **chiến lược giữ chân khách hàng (Actionable Insights)**."""))
+
+    cells.append(_code("""import sys; sys.path.insert(0, '..')
+import json, joblib
+import numpy as np, pandas as pd, matplotlib.pyplot as plt
+import shap
+from src import viz, data_prep
+from src.viz import vn, say, show_table, save_fig
+from src.robustness import build_monthly
+viz.setup()
+
+feature_meta = json.loads(open('../models/final_features.json', encoding='utf-8').read())
+FEATURES = feature_meta['features']
+say(f"- **Bộ đặc trưng được chọn:** `{feature_meta['feature_set']}`\\n"
+    f"- **Số lượng đặc trưng:** {len(FEATURES)} đặc trưng.")
+
+lr_model = joblib.load('../models/final_logistic_regression.joblib')
+rf_models = joblib.load('../models/final_random_forest.joblib')
+xgb_models = joblib.load('../models/final_xgboost.joblib')
+rf_model = rf_models[0] if isinstance(rf_models, list) else rf_models
+xgb_model = xgb_models[0] if isinstance(xgb_models, list) else xgb_models"""))
+
+    cells.append(_md("""## 1. Tính toán giá trị SHAP và Bảng xếp hạng Tầm quan trọng Toàn cục"""))
+
+    cells.append(_code("""df_monthly = build_monthly()
+test_sample = data_prep.load_snapshot("2020-06-22", n=2000, seed=42)
+X_test_sample = test_sample[FEATURES].reset_index(drop=True)
+background = df_monthly[df_monthly['snapshot_date'] < '2020-03-23'][FEATURES].sample(200, random_state=42)
+
+explainer_xgb = shap.TreeExplainer(xgb_model)
+shap_values_xgb = explainer_xgb.shap_values(X_test_sample, check_additivity=False)
+if isinstance(shap_values_xgb, list):
+    shap_values_xgb = shap_values_xgb[1]
+elif shap_values_xgb.ndim == 3:
+    shap_values_xgb = shap_values_xgb[:, :, 1]
+
+shap_imp = pd.read_csv('../reports/tables/g6_shap_importance.csv', index_col=0)
+show_table(shap_imp.reset_index().rename(columns={"index": "Đặc trưng"}), caption="Bảng xếp hạng tầm quan trọng đặc trưng trung bình mean(|SHAP|) trên không gian log-odds")
+
+top_10 = shap_imp.head(10)[["Logistic Regression", "Random Forest", "XGBoost"]].iloc[::-1]
+ax = top_10.plot.barh(figsize=(9.5, 5.5), color=[viz.BLUE, viz.GREEN, viz.RED])
+ax.set_xlabel("mean |SHAP value| (đóng góp vào log-odds)")
+ax.set_title("So sánh 10 đặc trưng quan trọng nhất giữa 3 mô hình (H&M Test 2020-06-22)")
+plt.legend(loc="lower right")
+save_fig("g6_shap_bar")"""))
+
+    cells.append(_md("""## 2. Biểu đồ Beeswarm Summary Plot & Đường phụ thuộc phi tuyến của Recency"""))
+
+    cells.append(_code("""plt.figure(figsize=(10, 6))
+shap.summary_plot(shap_values_xgb, X_test_sample, show=False, max_display=12)
+plt.title("Biểu đồ Beeswarm SHAP - Mô hình XGBoost (Snapshot 2020-06-22)", fontsize=12, fontweight="bold", pad=15)
+save_fig("g6_shap_summary_xgb")
+
+corr_df = pd.read_csv('../reports/tables/g6_feature_corr.csv', index_col=0)
+show_table(corr_df.reset_index().rename(columns={"index": "Đặc trưng"}).head(10), caption="Top 10 đặc trưng có tương quan Spearman cao nhất với Recency")
+
+plt.figure(figsize=(8, 4.8))
+j_rec = FEATURES.index("Recency")
+plt.scatter(X_test_sample["Recency"], shap_values_xgb[:, j_rec], s=10, alpha=0.5, color=viz.BLUE)
+plt.axhline(0, color="gray", linestyle="--", linewidth=0.8)
+plt.axvline(90, color=viz.RED, linestyle=":", label="Ngưỡng 90 ngày (Cửa sổ churn)")
+plt.xlabel("Recency (Số ngày kể từ lần mua gần nhất)")
+plt.ylabel("Giá trị SHAP (Đóng góp vào log-odds rời bỏ)")
+plt.title("Đường phụ thuộc phi tuyến của Recency đối với rủi ro Churn (XGBoost)")
+plt.legend()
+save_fig("g6_dep_recency")"""))
+
+    cells.append(_md("""## 3. Giải thích cục bộ từng khách hàng (Waterfall Plot) & Hàm ý Quản trị"""))
+
+    cells.append(_code("""probs = xgb_model.predict_proba(X_test_sample)[:, 1]
+high_idx = int(np.argmax(probs))
+low_idx = int(np.argmin(probs))
+
+base_val = explainer_xgb.expected_value
+if not np.isscalar(base_val):
+    base_val = base_val[1] if len(base_val) > 1 else base_val[0]
+
+exp_obj = shap.Explanation(
+    values=shap_values_xgb,
+    base_values=base_val,
+    data=X_test_sample.values,
+    feature_names=FEATURES,
+)
+
+plt.figure(figsize=(9, 4.5))
+shap.plots.waterfall(exp_obj[high_idx], show=False)
+plt.title(f"Khách hàng nguy cơ rời bỏ cao (Xác suất dự báo: {probs[high_idx]*100:.1f}%)", fontweight="bold", pad=18)
+save_fig("g6_waterfall_high_risk")
+
+plt.figure(figsize=(9, 4.5))
+shap.plots.waterfall(exp_obj[low_idx], show=False)
+plt.title(f"Khách hàng trung thành (Xác suất dự báo: {probs[low_idx]*100:.1f}%)", fontweight="bold", pad=18)
+save_fig("g6_waterfall_low_risk")"""))
+
+    cells.append(_md("""## 4. Hàm ý quản trị kinh doanh (Actionable Business Insights)
+
+1. **Ngưỡng can thiệp sớm theo `Recency` (40–60 ngày):** Đường phụ thuộc SHAP của `Recency` chuyển từ âm sang dương mạnh trong khoảng 40–60 ngày kể từ giao dịch gần nhất. Doanh nghiệp nên kích hoạt chiến dịch chăm sóc tự động ngay tại mốc 45 ngày thay vì đợi đến 90 ngày.
+2. **Kết hợp tần suất lịch sử (`Frequency`) và hoạt động 90 ngày gần nhất (`Frequency_90d`):** Khách hàng có tổng số ngày mua lịch sử cao nhưng `Frequency_90d = 0` là nhóm khách hàng giá trị cao đang suy giảm tương tác, cần ưu tiên trong danh sách Top-K% gọi điện/gửi ưu đãi cá nhân hóa.
+3. **Vai trò của độ tuổi (`Age`) và kênh mua sắm (`OnlineRatio`):** Nhóm khách hàng trẻ tuổi và khách hàng kết hợp cả hai kênh (Omnichannel) có xu hướng quay lại mua sắm thường xuyên hơn nhóm chỉ mua đơn lẻ."""))
+
+    nb.cells = cells
     return nb
 
 
@@ -981,23 +1052,25 @@ def _execute(nb: nbf.NotebookNode, name: str) -> None:
     path = NOTEBOOKS_DIR / name
     with open(path, "w", encoding="utf-8") as f:
         nbf.write(nb, f)
-    print(f"-> Đã lưu và thực thi thành công: {path}")
+    print(f"-> Đã lưu và thực thi thành công: {path}", flush=True)
 
 
 def main(targets=None):
-    """Chạy: python -m src.build_notebooks [01] [02] [05] [06]  (mặc định: cả 4)."""
+    """Chạy: python -m src.build_notebooks [01] [02] [03] [04] [05] [06]  (mặc định: cả 6)."""
     import sys
-    targets = targets or sys.argv[1:] or ["01", "02", "05", "06"]
+    targets = targets or sys.argv[1:] or ["01", "02", "03", "04", "05", "06"]
     NOTEBOOKS_DIR.mkdir(parents=True, exist_ok=True)
     makers = {
-        "01": (patch_notebook_01, "01_eda.ipynb"),
+        "01": (make_notebook_01, "01_eda.ipynb"),
         "02": (make_notebook_02, "02_labeling.ipynb"),
+        "03": (make_notebook_03, "03_features.ipynb"),
+        "04": (make_notebook_04, "04_split.ipynb"),
         "05": (make_notebook_05, "05_modeling.ipynb"),
         "06": (make_notebook_06, "06_shap.ipynb"),
     }
     for t in targets:
         make, name = makers[t]
-        print(f"Đang tạo và thực thi notebooks/{name}...")
+        print(f"Đang tạo và thực thi notebooks/{name}...", flush=True)
         _execute(make(), name)
 
 

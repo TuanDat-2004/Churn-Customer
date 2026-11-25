@@ -1,0 +1,23 @@
+{
+  "Logistic Regression": {
+    "C": 0.01,
+    "class_weight": null
+  },
+  "Decision Tree": {
+    "max_depth": 5,
+    "min_samples_leaf": 50
+  },
+  "Random Forest": {
+    "max_depth": null,
+    "min_samples_leaf": 30
+  },
+  "XGBoost": {
+    "max_depth": 3,
+    "learning_rate": 0.1,
+    "subsample": 1.0
+  },
+  "KNN": {
+    "n_neighbors": 31,
+    "weights": "uniform"
+  }
+}

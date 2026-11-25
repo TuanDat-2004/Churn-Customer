@@ -19,6 +19,9 @@ from __future__ import annotations
 
 import itertools
 import json
+import warnings
+
+warnings.filterwarnings("ignore", category=UserWarning)
 
 import joblib
 import numpy as np
@@ -70,7 +73,7 @@ def make_models(seed: int):
             ("scaler", StandardScaler()),
             ("clf", LogisticRegression(max_iter=3000, random_state=seed, **p))]),
         "Random Forest": lambda **p: RandomForestClassifier(
-            n_estimators=300, random_state=seed, n_jobs=-1, **p),
+            n_estimators=150, random_state=seed, n_jobs=-1, **p),
         "XGBoost": lambda **p: XGBClassifier(
             n_estimators=300, eval_metric="logloss", random_state=seed, n_jobs=-1, **p),
     }
