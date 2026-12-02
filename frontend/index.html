@@ -763,8 +763,24 @@ function renderModelDetail(d) {
 
   $('detail-content').innerHTML = `
   <div class="grid grid-2">
+    <div class="card span-2">
+      <div class="card-head">
+        <h2>Huấn luyện trực tiếp: ${d.name}</h2>
+        <span class="tag">Mẫu chuẩn 25.000 Train / 25.000 Test · Chạy trực tiếp trên Server</span>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        ${buildHyperparamControls(d.name, d.best_params)}
+        <div class="form-group" style="min-width:130px">
+          <label>Threshold (ngưỡng)</label>
+          <input type="number" class="input" id="tr-threshold" value="0.5" min="0.1" max="0.9" step="0.05"/>
+        </div>
+        <button class="btn btn-primary" id="btn-train-live" onclick="trainLiveModel('${d.name}')">Huấn luyện ngay</button>
+      </div>
+      <div id="live-train-result" style="margin-top:14px"></div>
+    </div>
+
     <div class="card">
-      <div class="card-head"><h2>${d.name}</h2><span class="tag">${fmtN(d.n_test)} khách test · base rate ${(d.base_rate*100).toFixed(1)}%</span></div>
+      <div class="card-head"><h2>${d.name} (Chuẩn Test 1,28M)</h2><span class="tag">${fmtN(d.n_test)} khách test · base rate ${(d.base_rate*100).toFixed(1)}%</span></div>
       <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:0">
         ${['Accuracy','Precision','Recall','F1','ROC_AUC'].map((k,i) =>
           `<div class="kpi" style="padding:12px"><div class="kpi-val" style="font-size:22px">${fmt(m[k])}</div><div class="kpi-label">${['Accuracy','Precision','Recall','F1-score','ROC-AUC'][i]}</div></div>`
@@ -812,6 +828,128 @@ function renderModelDetail(d) {
       <div>${fiHtml}</div>
     </div>
   </div>`;
+}
+
+function buildHyperparamControls(name, bp) {
+  if (name === 'Logistic Regression') {
+    return `
+      <div class="form-group" style="min-width:130px">
+        <label>Hệ số phạt C</label>
+        <input type="number" class="input" id="tr-C" value="${bp.C ?? 0.01}" min="0.001" max="100" step="0.01"/>
+      </div>
+      <div class="form-group" style="min-width:150px">
+        <label>Class Weight</label>
+        <select class="input" id="tr-cw">
+          <option value="" ${!bp.class_weight?'selected':''}>None (Mặc định)</option>
+          <option value="balanced" ${bp.class_weight==='balanced'?'selected':''}>balanced</option>
+        </select>
+      </div>`;
+  }
+  if (name === 'Decision Tree') {
+    return `
+      <div class="form-group" style="min-width:130px">
+        <label>max_depth</label>
+        <input type="number" class="input" id="tr-depth" value="${bp.max_depth ?? 5}" min="1" max="30"/>
+      </div>
+      <div class="form-group" style="min-width:150px">
+        <label>min_samples_leaf</label>
+        <input type="number" class="input" id="tr-leaf" value="${bp.min_samples_leaf ?? 50}" min="1" max="500"/>
+      </div>`;
+  }
+  if (name === 'Random Forest') {
+    return `
+      <div class="form-group" style="min-width:130px">
+        <label>n_estimators</label>
+        <input type="number" class="input" id="tr-nest" value="100" min="10" max="300" step="10"/>
+      </div>
+      <div class="form-group" style="min-width:130px">
+        <label>max_depth</label>
+        <input type="number" class="input" id="tr-depth" value="${bp.max_depth ?? 10}" min="1" max="30"/>
+      </div>
+      <div class="form-group" style="min-width:150px">
+        <label>min_samples_leaf</label>
+        <input type="number" class="input" id="tr-leaf" value="${bp.min_samples_leaf ?? 30}" min="1" max="500"/>
+      </div>`;
+  }
+  if (name === 'XGBoost') {
+    return `
+      <div class="form-group" style="min-width:130px">
+        <label>n_estimators</label>
+        <input type="number" class="input" id="tr-nest" value="150" min="10" max="300" step="10"/>
+      </div>
+      <div class="form-group" style="min-width:130px">
+        <label>max_depth</label>
+        <input type="number" class="input" id="tr-depth" value="${bp.max_depth ?? 3}" min="1" max="15"/>
+      </div>
+      <div class="form-group" style="min-width:140px">
+        <label>learning_rate</label>
+        <input type="number" class="input" id="tr-lr" value="${bp.learning_rate ?? 0.1}" min="0.01" max="1" step="0.01"/>
+      </div>`;
+  }
+  return `
+    <div class="form-group" style="min-width:130px">
+      <label>n_neighbors (K)</label>
+      <input type="number" class="input" id="tr-k" value="${bp.n_neighbors ?? 31}" min="1" max="101" step="2"/>
+    </div>
+    <div class="form-group" style="min-width:150px">
+      <label>Weights</label>
+      <select class="input" id="tr-weights">
+        <option value="uniform" ${bp.weights!=='distance'?'selected':''}>uniform</option>
+        <option value="distance" ${bp.weights==='distance'?'selected':''}>distance</option>
+      </select>
+    </div>`;
+}
+
+async function trainLiveModel(name) {
+  const btn = $('btn-train-live');
+  const out = $('live-train-result');
+  btn.disabled = true;
+  btn.textContent = 'Đang huấn luyện…';
+  out.innerHTML = '<div style="padding:12px;color:var(--muted)"><div class="spinner"></div> Đang huấn luyện ' + name + ' trên 25.000 mẫu…</div>';
+
+  const payload = {
+    model_name: name,
+    threshold: parseFloat($('tr-threshold')?.value || 0.5),
+    C: parseFloat($('tr-C')?.value || 0.1),
+    class_weight: $('tr-cw')?.value || null,
+    max_depth: $('tr-depth') ? parseInt($('tr-depth').value) : 5,
+    min_samples_leaf: parseInt($('tr-leaf')?.value || 30),
+    n_estimators: parseInt($('tr-nest')?.value || 100),
+    learning_rate: parseFloat($('tr-lr')?.value || 0.1),
+    n_neighbors: parseInt($('tr-k')?.value || 15),
+    weights: $('tr-weights')?.value || 'uniform',
+  };
+
+  try {
+    const res = await fetch('/api/train', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload),
+    });
+    const r = await res.json();
+    if (!res.ok) throw new Error(r.detail || 'Lỗi huấn luyện');
+    const m = r.metrics, c = r.confusion;
+    out.innerHTML = `
+      <div style="border-top:1px solid var(--border);padding-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <span style="font-size:13px;color:#ffffff;font-weight:600">Kết quả vừa huấn luyện (${fmtN(r.n_train)} train · ${fmtN(r.n_test)} test)</span>
+          <span class="tag" style="color:var(--accent);border-color:var(--accent)">Thời gian: ${r.train_time_sec}s</span>
+        </div>
+        <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:10px">
+          ${['Accuracy','Precision','Recall','F1','ROC_AUC'].map((k,i) =>
+            `<div class="kpi" style="padding:10px;background:var(--bg)"><div class="kpi-val" style="font-size:20px">${fmt(m[k])}</div><div class="kpi-label">${['Accuracy','Precision','Recall','F1-score','ROC-AUC'][i]}</div></div>`
+          ).join('')}
+        </div>
+        <div style="font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace">
+          Confusion Matrix: TP=${fmtN(c.TP)} · TN=${fmtN(c.TN)} · <span style="color:#ef4444">FP=${fmtN(c.FP)} · FN=${fmtN(c.FN)}</span>
+        </div>
+      </div>`;
+    toast(`Huấn luyện ${name} xong (${r.train_time_sec}s)`);
+  } catch (e) {
+    out.innerHTML = `<p style="color:var(--danger);font-size:13px">Lỗi: ${e.message}</p>`;
+    toast('Lỗi huấn luyện: ' + e.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Huấn luyện ngay';
+  }
 }
 
 // ══════════════════════════════════ TRANG 3: SANDBOX ════════════════════════

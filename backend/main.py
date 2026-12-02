@@ -7,8 +7,9 @@ Mở trình duyệt: http://127.0.0.1:8000
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 import joblib
 import numpy as np
@@ -17,10 +18,17 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score, confusion_matrix, f1_score,
     precision_score, recall_score, roc_auc_score, roc_curve,
 )
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
+from xgboost import XGBClassifier
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
@@ -174,7 +182,11 @@ def api_model_detail(name: str):
 # ─── 4. Dữ liệu ROC curve cho tất cả mô hình ─────────────────────────────────
 @app.get("/api/roc")
 def api_roc():
-    """Tính ROC curve trực tiếp từ mô hình đã lưu trên tập test (mẫu 50k để nhanh)."""
+    """Trả về tọa độ ROC từ cache JSON (nhanh <10ms), fallback tính trực tiếp nếu chưa có."""
+    cache_path = TABLES / "comparison_roc.json"
+    if cache_path.exists():
+        return json.loads(cache_path.read_text(encoding="utf-8"))
+
     try:
         Xte, yte, feat = _load_test_split()
     except Exception as e:
@@ -185,7 +197,6 @@ def api_roc():
     Xs, ys = Xte[idx], yte[idx]
 
     curves = []
-    # Luật RFM
     rfm = _rfm_score(Xs, feat)
     fpr, tpr, _ = roc_curve(ys, rfm)
     auc = roc_auc_score(ys, rfm)
@@ -208,6 +219,104 @@ def api_roc():
         except Exception:
             pass
     return {"curves": curves}
+
+
+# ─── 4b. Huấn luyện trực tiếp mô hình trên web (Interactive Training) ──────────
+def _load_web_sample():
+    if not hasattr(_load_web_sample, "_cache"):
+        p = TABLES / "web_sample_data.npz"
+        if not p.exists():
+            raise HTTPException(404, "Chưa có web_sample_data.npz.")
+        d = np.load(p)
+        _load_web_sample._cache = (d["X_tr"], d["y_tr"], d["X_te"], d["y_te"])
+    return _load_web_sample._cache
+
+
+class TrainRequest(BaseModel):
+    model_name: str
+    threshold: float = Field(0.5, ge=0.1, le=0.9)
+    C: float = Field(0.1, gt=0, le=100)
+    class_weight: Optional[str] = None
+    max_depth: Optional[int] = Field(5, ge=1, le=30)
+    min_samples_leaf: int = Field(30, ge=1, le=500)
+    n_estimators: int = Field(100, ge=10, le=300)
+    learning_rate: float = Field(0.1, gt=0, le=1.0)
+    n_neighbors: int = Field(15, ge=1, le=101)
+    weights: Literal["uniform", "distance"] = "uniform"
+
+
+@app.post("/api/train")
+def api_train(req: TrainRequest):
+    if req.model_name not in MODEL_NAMES:
+        raise HTTPException(400, f"Tên mô hình không hợp lệ. Chọn: {MODEL_NAMES}")
+
+    X_tr, y_tr, X_te, y_te = _load_web_sample()
+    features = _load_features()
+
+    cw = "balanced" if req.class_weight == "balanced" else None
+    if req.model_name == "Logistic Regression":
+        mdl = Pipeline([
+            ("scaler", StandardScaler()),
+            ("clf", LogisticRegression(max_iter=500, random_state=42, C=req.C, class_weight=cw)),
+        ])
+        used_params = {"C": req.C, "class_weight": cw}
+    elif req.model_name == "Decision Tree":
+        mdl = DecisionTreeClassifier(random_state=42, max_depth=req.max_depth, min_samples_leaf=req.min_samples_leaf)
+        used_params = {"max_depth": req.max_depth, "min_samples_leaf": req.min_samples_leaf}
+    elif req.model_name == "Random Forest":
+        mdl = RandomForestClassifier(
+            n_estimators=req.n_estimators, max_depth=req.max_depth,
+            min_samples_leaf=req.min_samples_leaf, random_state=42, n_jobs=-1,
+        )
+        used_params = {"n_estimators": req.n_estimators, "max_depth": req.max_depth, "min_samples_leaf": req.min_samples_leaf}
+    elif req.model_name == "XGBoost":
+        mdl = XGBClassifier(
+            n_estimators=req.n_estimators, max_depth=req.max_depth or 3,
+            learning_rate=req.learning_rate, eval_metric="logloss",
+            random_state=42, n_jobs=-1, verbosity=0,
+        )
+        used_params = {"n_estimators": req.n_estimators, "max_depth": req.max_depth or 3, "learning_rate": req.learning_rate}
+    else:  # KNN
+        mdl = Pipeline([
+            ("scaler", StandardScaler()),
+            ("clf", KNeighborsClassifier(n_neighbors=req.n_neighbors, weights=req.weights, n_jobs=-1)),
+        ])
+        used_params = {"n_neighbors": req.n_neighbors, "weights": req.weights}
+
+    t0 = time.perf_counter()
+    mdl.fit(X_tr, y_tr)
+    train_sec = round(time.perf_counter() - t0, 3)
+
+    y_prob = mdl.predict_proba(X_te)[:, 1]
+    y_pred = (y_prob >= req.threshold).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_te, y_pred).ravel()
+
+    fi_list = []
+    clf = mdl.named_steps.get("clf", mdl) if hasattr(mdl, "named_steps") else mdl
+    if hasattr(clf, "feature_importances_"):
+        fi = sorted(zip(features, clf.feature_importances_.tolist()), key=lambda x: x[1], reverse=True)[:15]
+        fi_list = [{"feature": f, "importance": round(v, 5)} for f, v in fi]
+    elif hasattr(clf, "coef_"):
+        fi = sorted(zip(features, np.abs(clf.coef_[0]).tolist()), key=lambda x: x[1], reverse=True)[:15]
+        fi_list = [{"feature": f, "importance": round(v, 5)} for f, v in fi]
+
+    return {
+        "name": req.model_name,
+        "train_time_sec": train_sec,
+        "n_train": int(len(X_tr)),
+        "n_test": int(len(X_te)),
+        "threshold": req.threshold,
+        "used_params": used_params,
+        "metrics": {
+            "Accuracy": round(float(accuracy_score(y_te, y_pred)), 4),
+            "Precision": round(float(precision_score(y_te, y_pred, zero_division=0)), 4),
+            "Recall": round(float(recall_score(y_te, y_pred, zero_division=0)), 4),
+            "F1": round(float(f1_score(y_te, y_pred, zero_division=0)), 4),
+            "ROC_AUC": round(float(roc_auc_score(y_te, y_prob)), 4),
+        },
+        "confusion": {"TP": int(tp), "TN": int(tn), "FP": int(fp), "FN": int(fn)},
+        "feature_importance": fi_list,
+    }
 
 
 # ─── 5. Dự báo thử nghiệm (Sandbox) ─────────────────────────────────────────
