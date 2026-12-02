@@ -772,6 +772,49 @@ say(\"\"\"**Nhận xét đối chiếu 5 mô hình:**
 - **KNN** xếp thứ 2 về F1 (`0.8110`) và Accuracy (`0.7650`), tuy nhiên nhược điểm lớn là tốc độ suy luận chậm trên dữ liệu hàng triệu dòng và ROC-AUC thấp nhất (`0.8265`).
 - **XGBoost** đạt **ROC-AUC cao nhất (`0.8406`)**, theo sát bởi **Logistic Regression (`0.8395`)** và **Random Forest (`0.8386`)** — khẳng định khả năng xếp hạng xác suất rủi ro tổng thể tốt nhất trên mọi ngưỡng cắt.\"\"\")"""))
 
+    cells.append(_md("""## 2b. Chuẩn hóa Xác suất (Calibration & Brier Score) và Phân tích Lỗi (Error Analysis)
+
+- **Calibration & Brier Score:** Kiểm tra xem xác suất dự báo của 5 mô hình có phản ánh đúng xác suất rời bỏ thực tế hay không (`Brier Score` càng nhỏ càng tốt).
+- **Error Analysis:** So sánh hồ sơ hành vi trung bình giữa 4 nhóm kết quả dự báo (`TP`, `TN`, `FP`, `FN`) để hiểu mô hình hay nhầm lẫn ở nhóm khách hàng nào."""))
+
+    cells.append(_code("""from sklearn.calibration import calibration_curve
+from sklearn.metrics import brier_score_loss
+
+fig, ax = plt.subplots(figsize=(7.5, 5.2))
+ax.plot([0, 1], [0, 1], 'k--', lw=1, label='Chuẩn hóa lý tưởng (Perfectly Calibrated)')
+brier_rows = []
+for name, m in models_v3.items():
+    prob = m.predict_proba(X_te)[:, 1]
+    bs = brier_score_loss(y_te, prob)
+    brier_rows.append({'Mô hình': name, 'Brier Score (càng thấp càng tốt)': round(bs, 4)})
+    frac_pos, mean_pred = calibration_curve(y_te, prob, n_bins=10, strategy='quantile')
+    ax.plot(mean_pred, frac_pos, marker='o', lw=1.7, color=colors[name], label=f"{name} (Brier={bs:.4f})")
+
+ax.set_xlabel("Xác suất dự báo trung bình (Predicted probability)")
+ax.set_ylabel("Tỷ lệ Churn thực tế (Fraction of positives)")
+ax.set_title("Biểu đồ Độ tin cậy Xác suất (Calibration Curve) – 5 mô hình")
+ax.legend(loc='upper left', fontsize=8.5)
+ax.grid(alpha=0.25)
+save_fig("g5_calibration_curves")
+
+show_table(pd.DataFrame(brier_rows).sort_values('Brier Score (càng thấp càng tốt)'),
+           caption="Chỉ số Brier Score đo lường độ chính xác xác suất của 5 mô hình")
+
+# Phân tích lỗi (Error Analysis) trên mô hình tốt nhất theo ROC-AUC (XGBoost)
+xgb_prob = models_v3['XGBoost'].predict_proba(X_te)[:, 1]
+xgb_pred = (xgb_prob >= 0.5).astype(int)
+err_df = te_sample[['Recency', 'Frequency', 'Monetary', 'Tenure', 'ProductDiversity', 'OnlineRatio', 'Age']].copy()
+err_df['Nhóm'] = np.select(
+    [(y_te == 1) & (xgb_pred == 1), (y_te == 0) & (xgb_pred == 0),
+     (y_te == 0) & (xgb_pred == 1), (y_te == 1) & (xgb_pred == 0)],
+    ['TP (Đúng Churn)', 'TN (Đúng Active)', 'FP (Báo động giả)', 'FN (Bỏ sót Churn)'],
+    default='Khác'
+)
+err_summary = err_df.groupby('Nhóm').agg(['mean', 'median']).round(2)
+err_summary.columns = [f"{col}_{stat}" for col, stat in err_summary.columns]
+show_table(err_df.groupby('Nhóm')[['Recency', 'Frequency', 'Monetary', 'Tenure', 'ProductDiversity', 'Age']].mean().round(3).reset_index(),
+           caption="Hồ sơ hành vi trung bình theo 4 nhóm TP / TN / FP / FN (XGBoost)")"""))
+
     cells.append(_md("""## 3. Cải tiến Multi-Snapshot, Refit & Mô hình Ensemble (Giai đoạn 5b)"""))
 
     cells.append(_code("""metrics_5b = pd.read_csv('../reports/tables/g5b_test_metrics.csv')
@@ -926,6 +969,41 @@ plt.figure(figsize=(9, 4.5))
 shap.plots.waterfall(exp_obj[low_idx], show=False)
 plt.title(f"Khách hàng trung thành (Xác suất dự báo: {probs[low_idx]*100:.1f}%)", fontweight="bold", pad=18)
 save_fig("g6_waterfall_low_risk")"""))
+
+    cells.append(_md("""## 3b. Giải thích Luật Cây Quyết định (Decision Tree) & So sánh SHAP trên Bộ 26 Đặc trưng
+
+Bên cạnh 3 mô hình cuối (`LR`, `RF`, `XGB`), trong bộ 5 mô hình so sánh ở Notebook 05, **Decision Tree** đạt `F1-score = 0.8152` cao nhất. Phần này trực quan hóa các luật chia nhánh trên cùng của cây quyết định và giá trị SHAP của riêng `Decision Tree` để thấy rõ cách cây phân tách khách hàng."""))
+
+    cells.append(_code("""from sklearn.tree import export_text
+from src.features import FEATURE_COLUMNS
+
+dt_model = joblib.load('../models/best_decision_tree.joblib')
+X_full_26 = test_sample[FEATURE_COLUMNS].reset_index(drop=True)
+
+# 1. In cấu trúc luật phân nhánh 3 tầng đầu tiên của Decision Tree
+tree_rules = export_text(dt_model, feature_names=FEATURE_COLUMNS, max_depth=3)
+print("Cấu trúc luật 3 tầng đầu tiên của Decision Tree:\\n")
+print(tree_rules)
+
+# 2. Tính SHAP TreeExplainer cho Decision Tree
+explainer_dt = shap.TreeExplainer(dt_model)
+sv_dt = explainer_dt.shap_values(X_full_26, check_additivity=False)
+if isinstance(sv_dt, list):
+    sv_dt = sv_dt[1]
+elif sv_dt.ndim == 3:
+    sv_dt = sv_dt[:, :, 1]
+
+dt_imp = pd.DataFrame({
+    'Đặc trưng': FEATURE_COLUMNS,
+    'mean_|SHAP| (Decision Tree)': np.abs(sv_dt).mean(axis=0)
+}).sort_values('mean_|SHAP| (Decision Tree)', ascending=False).head(10).reset_index(drop=True)
+show_table(dt_imp.round(4), caption="Top 10 đặc trưng quan trọng nhất theo SHAP của mô hình Decision Tree")
+
+fig, ax = plt.subplots(figsize=(8.5, 4.5))
+ax.barh(dt_imp['Đặc trưng'][::-1], dt_imp['mean_|SHAP| (Decision Tree)'][::-1], color=viz.ORANGE, alpha=0.88)
+ax.set_xlabel("mean |SHAP value| (trên thang xác suất)")
+ax.set_title("Top 10 đặc trưng ảnh hưởng mạnh nhất đến Decision Tree (SHAP)")
+save_fig("g6_shap_decision_tree")"""))
 
     cells.append(_md("""## 4. Hàm ý quản trị kinh doanh (Actionable Business Insights)
 
