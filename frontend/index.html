@@ -296,7 +296,7 @@
       <div class="story-card">
         <div class="story-num">03 · Kết quả đạt được</div>
         <div class="story-title">Hiệu năng &amp; Ứng dụng Thực tiễn</div>
-        <div class="story-desc">Trên 1.286.752 khách Test: Decision Tree đạt F1 = 0.8152, XGBoost đạt ROC-AUC = 0.8406; đóng gói thành Web ML Playground cho phép huấn luyện &amp; dự báo trực tiếp.</div>
+        <div class="story-desc" id="summary-outcome">Trên 1.286.752 khách Test: Decision Tree đạt F1 = 0.815, XGBoost đạt ROC-AUC = 0.841; đóng gói thành Web ML Playground cho phép huấn luyện &amp; dự báo trực tiếp.</div>
       </div>
     </div>
 
@@ -381,7 +381,7 @@
             <text x="612" y="168" fill="#a1a1aa" font-size="11.5">• Test toàn bộ 1.286.752 KH</text>
             <text x="612" y="186" fill="#a1a1aa" font-size="11.5">• 6 thước đo + Confusion Matrix</text>
             <text x="612" y="204" fill="#a1a1aa" font-size="11.5">• Calibration &amp; Error Analysis</text>
-            <text x="612" y="222" fill="#ffffff" font-size="11.5" font-weight="600">DT F1: 0.8152 · XGB AUC: 0.8406</text>
+            <text id="svg-node5-best" x="612" y="222" fill="#ffffff" font-size="11.5" font-weight="600">DT F1: 0.815 · XGB AUC: 0.841</text>
           </g>
 
           <!-- Node 6: SHAP -->
@@ -649,8 +649,27 @@ const MODEL_COLORS = {
   'KNN':                 '#a855f7',
 };
 const $ = id => document.getElementById(id);
-const fmt = (v, d=4) => typeof v === 'number' ? v.toFixed(d) : v;
+const fmt = (v, d=3) => typeof v === 'number' ? v.toFixed(d) : v;
 const fmtN = n => n?.toLocaleString('vi-VN') ?? '–';
+
+function fmtCell(col, val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (typeof val !== 'number') return val;
+  const c = String(col).toLowerCase();
+  if (c.includes('tỷ lệ') || c.includes('rate') || c === 'base_rate') {
+    const pct = val <= 1 ? val * 100 : val;
+    return pct.toFixed(1) + '%';
+  }
+  if (c === 'article_id' || c === 'product_code' || c === 'product_type_no' || c === 'cid' || c === 'sales_channel_id' || c === 'day' || c === 'club' || c === 'items') {
+    return String(Math.round(val));
+  }
+  if (c.includes('số ') || c === 'tp' || c === 'tn' || c === 'fp' || c === 'fn' || c === 'active' || c === 'churn') {
+    return Math.round(val).toLocaleString('vi-VN');
+  }
+  if (Number.isInteger(val)) return Math.abs(val) >= 1000 ? val.toLocaleString('vi-VN') : String(val);
+  if (Math.abs(val) >= 10) return val.toFixed(2);
+  return val.toFixed(3);
+}
 
 let dataOverview = null;
 let shapData = null;
@@ -682,7 +701,7 @@ function renderSimpleTable(rows, maxCols) {
   if (!rows || !rows.length) return '<p style="color:var(--muted);font-size:13px">Không có dữ liệu.</p>';
   const cols = maxCols || Object.keys(rows[0]);
   return `<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(r=>`<tr>${cols.map(c=>`<td>${r[c] ?? ''}</td>`).join('')}</tr>`).join('')}
+    ${rows.map(r=>`<tr>${cols.map(c=>`<td>${fmtCell(c, r[c])}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -893,7 +912,7 @@ function filterFeatures(grp, btn) {
   if (btn) btn.classList.add('active');
   const rows = grp === 'Tất cả' ? dataOverview.features_catalog : dataOverview.features_catalog.filter(f => f.group === grp);
   $('features-table').innerHTML = `<table><thead><tr><th>Tên đặc trưng</th><th>Nhóm</th><th>Ý nghĩa</th><th>TB Active (0)</th><th>TB Churn (1)</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td style="font-family:'JetBrains Mono',monospace;color:#fff;font-weight:600">${r.name}</td><td><span class="tag">${r.group}</span></td><td>${r.desc}</td><td>${r.mean_active}</td><td>${r.mean_churn}</td></tr>`).join('')}
+    ${rows.map(r => `<tr><td style="font-family:'JetBrains Mono',monospace;color:#fff;font-weight:600">${r.name}</td><td><span class="tag">${r.group}</span></td><td>${r.desc}</td><td>${fmtCell('mean', r.mean_active)}</td><td>${fmtCell('mean', r.mean_churn)}</td></tr>`).join('')}
   </tbody></table>`;
 }
 
@@ -910,6 +929,14 @@ async function loadBenchmark() {
   const metrics = ['Accuracy','Precision','Recall','F1','ROC_AUC'];
   const labels = ['Accuracy','Precision','Recall','F1-score','ROC-AUC'];
   const ml = rows.filter(r => r.Model !== 'Luật RFM');
+
+  // Cập nhật động số liệu trên Tab 1 (Sơ đồ SVG & Thẻ Tóm tắt)
+  const bestF1 = ml.reduce((a,b) => a.F1 > b.F1 ? a : b);
+  const bestAUC = ml.reduce((a,b) => a.ROC_AUC > b.ROC_AUC ? a : b);
+  const nTest = bestF1.n_test ? fmtN(bestF1.n_test) : '1.286.752';
+  if ($('svg-node5-best')) $('svg-node5-best').textContent = `${bestF1.Model==='Decision Tree'?'DT':bestF1.Model} F1: ${fmt(bestF1.F1)} · ${bestAUC.Model==='XGBoost'?'XGB':bestAUC.Model} AUC: ${fmt(bestAUC.ROC_AUC)}`;
+  if ($('summary-outcome')) $('summary-outcome').textContent = `Trên ${nTest} khách Test: ${bestF1.Model} đạt F1 = ${fmt(bestF1.F1)}, ${bestAUC.Model} đạt ROC-AUC = ${fmt(bestAUC.ROC_AUC)}; đóng gói thành Web ML Playground cho phép huấn luyện & dự báo trực tiếp.`;
+
   $('kpi-row').innerHTML = metrics.map((m, i) => {
     const best = ml.reduce((a,b) => a[m] > b[m] ? a : b);
     return `<div class="kpi"><div class="kpi-val">${fmt(best[m])}</div><div class="kpi-label">${labels[i]}</div><div class="kpi-sub">${best.Model}</div></div>`;
