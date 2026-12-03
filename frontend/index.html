@@ -396,6 +396,7 @@
     <button class="nav-link active" onclick="showPage('benchmark')" id="nav-benchmark">So sánh Mô hình</button>
     <button class="nav-link" onclick="showPage('detail')" id="nav-detail">Chi tiết Mô hình</button>
     <button class="nav-link" onclick="showPage('sandbox')" id="nav-sandbox">Thử nghiệm Dự báo</button>
+    <button class="nav-link" onclick="showPage('pipeline')" id="nav-pipeline">Sơ đồ Toàn cảnh</button>
   </nav>
   <div class="status-pill" id="status-pill">
     <span class="status-dot" id="status-dot" style="background:var(--warn)"></span>
@@ -551,6 +552,66 @@
         <div class="card-head"><h2>Kết quả Dự báo</h2></div>
         <div style="text-align:center;color:var(--muted);padding:48px 0;font-size:13px">
           Nhập thông số và nhấn <strong style="color:#ffffff">Dự báo ngay</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TRANG 4: SƠ ĐỒ TOÀN CẢNH DỰ ÁN ──────────────────────────────────── -->
+  <section class="page" id="page-pipeline">
+    <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+      <div>
+        <h1>Sơ đồ Toàn cảnh Quy trình Dự án</h1>
+        <p>Từ 31,79 triệu giao dịch thô H&amp;M → Làm sạch Parquet → Ngưỡng Churn 90 ngày → 26 Đặc trưng → 5 Mô hình → SHAP → Website</p>
+      </div>
+      <a href="/figures/project_pipeline_diagram.png" download="so_do_du_an_churn_hm.png" class="btn btn-primary" style="text-decoration:none">Tải ảnh sơ đồ (.PNG)</a>
+    </div>
+
+    <!-- Sơ đồ ảnh tổng hợp độ phân giải cao -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Sơ đồ Kiến trúc Tổng thể (Bản xuất báo cáo)</h2>
+        <span class="tag">reports/figures/project_pipeline_diagram.png</span>
+      </div>
+      <div style="background:#0a0a0a;border:1px solid var(--border);border-radius:6px;overflow:hidden;text-align:center">
+        <img src="/figures/project_pipeline_diagram.png" alt="Sơ đồ toàn bộ dự án H&M Churn Prediction" style="max-width:100%;height:auto;display:block;margin:0 auto"/>
+      </div>
+    </div>
+
+    <!-- Chi tiết từng bước & Minh họa dữ liệu trước/sau làm sạch -->
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h2>1. Dữ liệu thô (Trước xử lý)</h2><span class="tag">3,56 GB CSV</span></div>
+        <div style="font-size:13px;line-height:1.75;color:#d4d4d8">
+          <p><b style="color:#ffffff">transactions_train.csv:</b> 31.788.324 dòng (5 cột: <code>t_dat</code>, <code>customer_id</code> SHA-256 64 ký tự, <code>article_id</code>, <code>price</code>, <code>sales_channel_id</code>).</p>
+          <p style="margin-top:6px"><b style="color:#ffffff">customers.csv:</b> 1.371.980 khách hàng (<code>age</code> thiếu 15.861 dòng; <code>club_member_status</code> thiếu 6.062 dòng).</p>
+          <p style="margin-top:6px"><b style="color:#ffffff">articles.csv:</b> 105.542 mã sản phẩm thuộc 132 loại sản phẩm và 19 nhóm ngành hàng.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>2. Dữ liệu sạch (Sau tiền xử lý Parquet)</h2><span class="tag">~270 MB Parquet</span></div>
+        <div style="font-size:13px;line-height:1.75;color:#d4d4d8">
+          <p><b style="color:#ffffff">hm_orders.parquet:</b> Gộp nhiều món mua trong cùng ngày thành <b>9.080.179 đơn hàng</b> theo (<code>cust_idx</code> int32, <code>day</code> int16, <code>items</code>, <code>spend</code>, <code>online</code>).</p>
+          <p style="margin-top:6px"><b style="color:#ffffff">hm_customers.parquet:</b> Điền <code>age</code> thiếu bằng trung vị (<b>32 tuổi</b>); mã hóa <code>club</code> thành số (Active=2, Pre-create=1, Left=0, Missing=-1).</p>
+          <p style="margin-top:6px"><b style="color:#ffffff">hm_types.parquet:</b> Lưu ngày mua đầu tiên của từng cặp (khách, loại sản phẩm) để tính <code>ProductDiversity</code>.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>3. Chọn ngưỡng Churn 90 ngày &amp; Gán nhãn</h2><span class="tag">Notebook 01–02</span></div>
+        <div style="font-size:13px;line-height:1.75;color:#d4d4d8">
+          <p>Phân tích <b>7.717.898 khoảng cách</b> giữa 2 lần mua liên tiếp: Trung vị = <b>22 ngày</b>, Trung bình = <b>48,3 ngày</b>, P75 = <b>58 ngày</b>.</p>
+          <p style="margin-top:6px">Tại mốc <b>90 ngày</b>: bao phủ <b>84,8%</b> lượt quay lại mua và trùng khớp 1 quý / 1 mùa thời trang H&amp;M.</p>
+          <p style="margin-top:6px">Tạo <b>16 snapshot hàng tháng</b> (tại Test <code>2020-06-22</code> có <b>1.286.752 KH</b>, tỷ lệ churn <b>64,7%</b>).</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>4. 26 Đặc trưng &amp; Chia tập Thời gian</h2><span class="tag">Notebook 03–04</span></div>
+        <div style="font-size:13px;line-height:1.75;color:#d4d4d8">
+          <p><b style="color:#ffffff">Chống rò rỉ tuyệt đối:</b> Mọi đặc trưng chỉ tính từ đơn có <code>day &lt; snap_day</code> (RFM gốc, cửa sổ 30d/90d, xu hướng Trend, chu kỳ mua, kênh Online, tuổi &amp; hội viên, 4 biến log1p).</p>
+          <p style="margin-top:6px"><b style="color:#ffffff">3 tập cách nhau 6 tháng (&gt; 90 ngày):</b> Train <code>2019-06-22</code> (897.645 KH), Val <code>2019-12-22</code> (1.109.074 KH), Test <code>2020-06-22</code> (1.286.752 KH).</p>
         </div>
       </div>
     </div>
