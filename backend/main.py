@@ -437,6 +437,44 @@ def api_predict_all(body: SandboxInput):
     return {"predictions": results}
 
 
+# ─── 7. Dữ liệu Tổng quan, Tiền xử lý, Ngưỡng Churn, 26 Đặc trưng ────────────
+def _load_web_overview() -> dict:
+    p = TABLES / "web_data_overview.json"
+    if not p.exists():
+        raise HTTPException(404, "Chưa có web_data_overview.json.")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@app.get("/api/data-overview")
+def api_data_overview():
+    return _load_web_overview()
+
+
+@app.get("/api/benchmark-extra")
+def api_benchmark_extra():
+    d = _load_web_overview()
+    return {
+        "calibration": d.get("calibration", {}),
+        "error_analysis": d.get("error_analysis", []),
+    }
+
+
+@app.get("/api/shap")
+def api_shap():
+    imp_path = TABLES / "g6_shap_importance.csv"
+    corr_path = TABLES / "g6_feature_corr.csv"
+    if not imp_path.exists():
+        raise HTTPException(404, "Chưa có g6_shap_importance.csv.")
+    imp = pd.read_csv(imp_path).to_dict(orient="records")
+    corr = pd.read_csv(corr_path).to_dict(orient="records") if corr_path.exists() else []
+    dt_rules = ""
+    try:
+        dt_rules = _load_web_overview().get("dt_rules", "")
+    except Exception:
+        pass
+    return {"importance": imp, "correlation": corr, "dt_rules": dt_rules}
+
+
 # ─── Static files & Frontend ─────────────────────────────────────────────────
 app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
 app.mount("/figures", StaticFiles(directory=str(ROOT / "reports" / "figures")), name="figures")
