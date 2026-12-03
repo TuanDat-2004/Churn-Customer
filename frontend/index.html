@@ -124,14 +124,15 @@
     .tab-btn:hover { border-color: #3f3f46; color: var(--text); }
     .tab-btn.active { border-color: var(--accent); color: #ffffff; background: rgba(99, 102, 241, .16); font-weight: 600; }
 
-    /* ── Interactive Pipeline Nodes ── */
-    .story-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+    /* ── Executive Summary & Key Stats (Tab 1) ── */
+    .summary-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .kpis-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
     .story-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px;
     }
-    .story-num { font-size: 10px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-    .story-title { font-size: 12.5px; font-weight: 600; color: #ffffff; margin-top: 4px; }
-    .story-desc { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .story-num { font-size: 10.5px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .story-title { font-size: 13.5px; font-weight: 600; color: #ffffff; margin-top: 4px; }
+    .story-desc { font-size: 12px; color: #a1a1aa; margin-top: 6px; line-height: 1.55; }
 
     .pipe-svg-wrap { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; }
     .svg-node { cursor: pointer; transition: opacity .15s; }
@@ -190,8 +191,8 @@
 
     @media (max-width: 1024px) {
       .sidebar { width: 185px; } .main { margin-left: 185px; padding: 20px; }
-      .kpis, .story-bar { grid-template-columns: repeat(2, 1fr); }
-      .pipe-flow { grid-template-columns: repeat(2, 1fr); }
+      .kpis, .kpis-4 { grid-template-columns: repeat(2, 1fr); }
+      .summary-3 { grid-template-columns: 1fr; }
       .grid-2 { grid-template-columns: 1fr; } .span-2 { grid-column: span 1; }
     }
   </style>
@@ -226,18 +227,52 @@
   <section class="page active" id="page-pipeline">
     <div class="page-head">
       <div>
-        <h1>Sơ đồ Kiến trúc &amp; Câu chuyện Đồ án</h1>
-        <p>Tổng quan quy trình 4 tầng từ 31,79 triệu giao dịch H&amp;M đến dự báo &amp; giải thích mô hình</p>
+        <h1>Tổng quan Đề tài &amp; Sơ đồ Kiến trúc Hệ thống</h1>
+        <p>Nghiên cứu và so sánh hiệu quả 5 thuật toán học máy dự báo hành vi rời bỏ khách hàng trên bộ dữ liệu H&amp;M (2018–2020)</p>
       </div>
     </div>
 
-    <!-- Câu chuyện 5 Hồi -->
-    <div class="story-bar">
-      <div class="story-card"><div class="story-num">Hồi 1 · Bối cảnh</div><div class="story-title">Silent Churn</div><div class="story-desc">Khách rời bỏ không báo trước; giữ chân rẻ hơn tìm mới 5–7 lần.</div></div>
-      <div class="story-card"><div class="story-num">Hồi 2 · Dữ liệu</div><div class="story-title">Ngưỡng 90 ngày</div><div class="story-desc">7,72M chu kỳ mua: Median 22d, 84,8% quay lại trong 90 ngày.</div></div>
-      <div class="story-card"><div class="story-num">Hồi 3 · Đối đầu</div><div class="story-title">5 Thuật toán ML</div><div class="story-desc">LR, DT, RF, XGBoost, KNN so sánh qua 6 thước đo trên 1,29M KH.</div></div>
-      <div class="story-card"><div class="story-num">Hồi 4 · Giải thích</div><div class="story-title">Mở hộp đen SHAP</div><div class="story-desc">Tìm ra Frequency, Recency, Tenure, Age, ProductDiversity.</div></div>
-      <div class="story-card"><div class="story-num">Hồi 5 · Ứng dụng</div><div class="story-title">ML Playground</div><div class="story-desc">Huấn luyện trực tiếp, so sánh &amp; dự báo tức thì trên Web.</div></div>
+    <!-- Phương án B: 4 Số liệu Đinh của Đề tài -->
+    <div class="kpis-4">
+      <div class="kpi">
+        <div class="kpi-val">31,79M</div>
+        <div class="kpi-label">Giao dịch H&amp;M</div>
+        <div class="kpi-sub">1.362.281 khách hàng thực tế</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val">90 ngày</div>
+        <div class="kpi-label">Ngưỡng Churn</div>
+        <div class="kpi-sub">Bao phủ 84,8% chu kỳ mua lại</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val">26</div>
+        <div class="kpi-label">Đặc trưng</div>
+        <div class="kpi-sub">Hành vi &amp; nhân khẩu học chống rò rỉ</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val">5 Mô hình</div>
+        <div class="kpi-label">Đối chiếu &amp; XAI</div>
+        <div class="kpi-sub">LR · DT · RF · XGBoost · KNN + SHAP</div>
+      </div>
+    </div>
+
+    <!-- Phương án A: Tóm tắt Đặt vấn đề – Phương pháp – Kết quả -->
+    <div class="summary-3">
+      <div class="story-card">
+        <div class="story-num">01 · Đặt vấn đề</div>
+        <div class="story-title">Bài toán Silent Churn</div>
+        <div class="story-desc">Khách hàng thời trang rời bỏ âm thầm không báo trước, trong khi chi phí tìm khách mới cao gấp 5–7 lần giữ chân khách cũ; cần hệ thống cảnh báo sớm trước khi quá muộn.</div>
+      </div>
+      <div class="story-card">
+        <div class="story-num">02 · Phương pháp</div>
+        <div class="story-title">Quy trình Chuẩn hóa &amp; Chống rò rỉ</div>
+        <div class="story-desc">Chứng minh ngưỡng 90 ngày từ 7,72M chu kỳ mua; trích xuất 26 đặc trưng trước ngày chốt; chia tập thời gian cách 6 tháng và đánh giá 5 thuật toán qua 6 thước đo + SHAP.</div>
+      </div>
+      <div class="story-card">
+        <div class="story-num">03 · Kết quả đạt được</div>
+        <div class="story-title">Hiệu năng &amp; Ứng dụng Thực tiễn</div>
+        <div class="story-desc">Trên 1.286.752 khách Test: Decision Tree đạt F1 = 0.8152, XGBoost đạt ROC-AUC = 0.8406; đóng gói thành Web ML Playground cho phép huấn luyện &amp; dự báo trực tiếp.</div>
+      </div>
     </div>
 
     <!-- Sơ đồ Kiến trúc SVG tương tác (nút tải ảnh nằm ngay trong card sơ đồ) -->
