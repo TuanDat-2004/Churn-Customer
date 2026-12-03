@@ -845,7 +845,7 @@ async function loadDataTab() {
       labels: dataOverview.sensitivity.map(s => s.window + ' ngày'),
       datasets: [
         { label: 'Tỷ lệ Churn (%)', data: dataOverview.sensitivity.map(s => s.churn_rate), backgroundColor: '#ef4444aa', borderRadius: 3 },
-        { label: 'Bao phủ chu kỳ mua lại (%)', data: dataOverview.sensitivity.map(s => s.repeat_coverage), backgroundColor: '#6366f1cc', borderRadius: 3 },
+        { label: 'Bao phủ chu kỳ mua lại (%)', data: dataOverview.sensitivity.map(s => s.repeat_coverage), backgroundColor: '#2563ebcc', borderRadius: 3 },
       ],
     },
     options: {
