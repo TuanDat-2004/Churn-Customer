@@ -508,7 +508,7 @@
         <div class="table-wrap" id="splits-table"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Biến động Tỷ lệ Churn qua 16 Snapshot</h2><span class="tag">2019-03 → 2020-06</span></div>
+        <div class="card-head"><h2>Biến động Tỷ lệ Churn qua các Snapshot</h2><span class="tag">2019-06 → 2020-06 (7 mốc)</span></div>
         <div class="chart-box"><canvas id="chart-snapshots"></canvas></div>
       </div>
     </div>
@@ -913,13 +913,13 @@ async function loadDataTab() {
       labels: dataOverview.snapshots.map(s => s['Ngày chốt']),
       datasets: [{
         label: 'Tỷ lệ Churn (%)',
-        data: dataOverview.snapshots.map(s => +(s['Tỷ lệ churn'] * 100).toFixed(1)),
-        borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.25, pointRadius: 3,
+        data: dataOverview.snapshots.map(s => Number(s['Tỷ lệ churn (%)'] ?? (s['Tỷ lệ churn'] * 100)).toFixed(1)),
+        borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.25, pointRadius: 4,
       }],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a',maxRotation:45}}, y:{min:40,max:80,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
+      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a',maxRotation:35}}, y:{min:45,max:75,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
       plugins: { legend:{display:false} },
     },
   });
