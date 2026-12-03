@@ -10,29 +10,29 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #0b0b0d;
-      --surface: #121215;
-      --surface2: #18181c;
-      --hover: #1d1d22;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #ededef;
-      --secondary: #a1a1aa;
+      --bg: #f7f7f8;
+      --surface: #ffffff;
+      --surface2: #f1f2f4;
+      --hover: #f4f4f6;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #18181b;
+      --secondary: #52525b;
       --muted: #71717a;
-      --accent: #6366f1;
-      --danger: #ef4444;
-      --warn: #f59e0b;
-      --ok: #22c55e;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
       --radius-card: 12px;
       --radius-ctrl: 8px;
       --ease: cubic-bezier(0.2, 0, 0, 1);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    ::selection { background: rgba(99, 102, 241, 0.35); color: #ffffff; }
+    ::selection { background: rgba(37, 99, 235, 0.16); color: #18181b; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
-    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
     body {
       background: var(--bg);
       color: var(--text);
@@ -70,8 +70,8 @@
       transition: color .15s var(--ease), background-color .15s var(--ease);
     }
     .nav-link svg { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; stroke-width: 1.5; fill: none; }
-    .nav-link:hover { color: var(--text); background: var(--surface); }
-    .nav-link.active { color: #ffffff; background: var(--surface2); box-shadow: inset 2px 0 0 var(--accent); }
+    .nav-link:hover { color: var(--text); background: var(--surface2); }
+    .nav-link.active { color: var(--text); background: var(--surface); box-shadow: inset 2px 0 0 var(--accent), 0 1px 2px rgba(0,0,0,0.04); }
     .status-pill {
       margin: auto 12px 0; padding: 8px 12px; background: var(--surface);
       border-radius: var(--radius-ctrl); border: 1px solid var(--border);
@@ -86,16 +86,16 @@
     .page.active { display: block; animation: pageIn .2s var(--ease); }
     @keyframes pageIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .page-head { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-    .page-head h1 { font-size: 20px; font-weight: 600; color: #ffffff; letter-spacing: -0.02em; }
+    .page-head h1 { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; }
     .page-head p { color: var(--muted); font-size: 13px; margin-top: 4px; }
 
     /* ── Cards & Grids (20px padding, 16px gap, 12px radius) ── */
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
-      padding: 20px; margin-bottom: 16px;
+      padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
     }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-    .card-head h2 { font-size: 14px; font-weight: 600; color: #ffffff; }
+    .card-head h2 { font-size: 14px; font-weight: 600; color: var(--text); }
     .tag { font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
     .grid { display: grid; gap: 16px; }
     .grid-2 { grid-template-columns: repeat(2, 1fr); }
@@ -104,7 +104,7 @@
     /* ── KPI Cards (weight <= 600, sentence case labels, no hover bounce) ── */
     .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
     .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 16px; text-align: left; }
-    .kpi-val { font-size: 28px; font-weight: 600; color: #ffffff; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 28px; font-weight: 600; color: var(--text); line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .kpi-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
     .kpi-sub { font-size: 12px; font-weight: 500; color: var(--accent); margin-top: 4px; }
 
@@ -119,13 +119,13 @@
     tr:last-child td { border-bottom: none; }
     tbody tr { transition: background-color .12s var(--ease); }
     tbody tr:hover td { background: var(--hover); }
-    .cell-best { font-weight: 600; color: #ffffff; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); }
+    .cell-best { font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); }
 
     /* ── Chart ── */
     .chart-box { position: relative; height: 288px; background: var(--surface); }
     .chart-box.tall { height: 360px; background: var(--surface); }
 
-    /* ── Buttons & Inputs (off-white primary CTA on dark theme, 8px ctrl radius) ── */
+    /* ── Buttons & Inputs (Ink primary CTA on light theme, 8px ctrl radius) ── */
     .btn {
       height: 36px; padding: 0 16px; border-radius: var(--radius-ctrl); border: 1px solid transparent;
       font-size: 13px; font-weight: 500; cursor: pointer;
@@ -136,43 +136,43 @@
     .btn:focus-visible, .tab-btn:focus-visible, .nav-link:focus-visible, .input:focus-visible {
       outline: 2px solid var(--accent); outline-offset: 2px;
     }
-    .btn-primary { background: #ededef; color: #0b0b0d; font-weight: 600; }
-    .btn-primary:hover { background: #ffffff; }
-    .btn-ghost { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
-    .btn-ghost:hover { border-color: var(--border-strong); background: var(--hover); }
+    .btn-primary { background: #18181b; color: #ffffff; font-weight: 600; }
+    .btn-primary:hover { background: #27272a; }
+    .btn-ghost { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--border-strong); background: var(--surface2); }
     .tabs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
     .tab-btn {
       height: 32px; padding: 0 12px; border-radius: var(--radius-ctrl); border: 1px solid var(--border);
-      background: var(--bg); color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 500;
+      background: var(--surface); color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 500;
       cursor: pointer; transition: border-color .15s var(--ease), color .15s var(--ease), background-color .15s var(--ease), transform .1s var(--ease);
     }
     .tab-btn:hover { border-color: var(--border-strong); color: var(--text); }
-    .tab-btn.active { border-color: var(--accent); color: #ffffff; background: rgba(99, 102, 241, .16); }
+    .tab-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(37, 99, 235, 0.08); font-weight: 600; }
 
     /* ── Executive Summary & Key Stats (Tab 1) ── */
     .summary-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
     .kpis-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
     .story-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 16px; }
-    .story-num { font-size: 12px; color: var(--accent); font-weight: 500; }
-    .story-title { font-size: 14px; font-weight: 600; color: #ffffff; margin-top: 4px; }
+    .story-num { font-size: 12px; color: var(--accent); font-weight: 600; }
+    .story-title { font-size: 14px; font-weight: 600; color: var(--text); margin-top: 4px; }
     .story-desc { font-size: 13px; color: var(--secondary); margin-top: 8px; line-height: 1.5; }
 
     .pipe-svg-wrap { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-ctrl); padding: 12px; overflow-x: auto; }
     .svg-node { cursor: pointer; }
-    .svg-node rect.node-box { fill: #121215; stroke: #27272c; stroke-width: 1.5; transition: stroke .15s var(--ease), fill .15s var(--ease); }
-    .svg-node:hover rect.node-box { stroke: #3f3f46; fill: #18181c; }
-    .svg-node.active rect.node-box { stroke: #6366f1; stroke-width: 2; fill: rgba(99, 102, 241, 0.12); }
+    .svg-node rect.node-box { fill: #ffffff; stroke: #e4e4e7; stroke-width: 1.5; transition: stroke .15s var(--ease), fill .15s var(--ease); }
+    .svg-node:hover rect.node-box { stroke: #a1a1aa; fill: #fafafa; }
+    .svg-node.active rect.node-box { stroke: #2563eb; stroke-width: 2; fill: rgba(37, 99, 235, 0.05); }
 
     /* ── Confusion Matrix & Feature Importance ── */
     .cm-cell { border-radius: var(--radius-ctrl); border: 1px solid var(--border); padding: 12px; text-align: center; background: var(--surface2); }
-    .cm-cell .cm-val { font-size: 18px; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: #ffffff; }
+    .cm-cell .cm-val { font-size: 18px; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: var(--text); }
     .cm-cell .cm-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .cm-tp { border-color: rgba(34, 197, 94, .32); background: rgba(34, 197, 94, .06); }
-    .cm-tn { border-color: rgba(99, 102, 241, .32); background: rgba(99, 102, 241, .06); }
-    .cm-fp, .cm-fn { border-color: rgba(239, 68, 68, .32); background: rgba(239, 68, 68, .06); }
+    .cm-tp { border-color: rgba(22, 163, 74, .28); background: rgba(22, 163, 74, .06); }
+    .cm-tn { border-color: rgba(37, 99, 235, .28); background: rgba(37, 99, 235, .06); }
+    .cm-fp, .cm-fn { border-color: rgba(220, 38, 38, .28); background: rgba(220, 38, 38, .05); }
 
     .params-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .param-chip { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; }
+    .param-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; }
     .fi-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12px; }
     .fi-name { width: 164px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; color: var(--secondary); }
     .fi-bar-wrap { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; height: 12px; overflow: hidden; }
@@ -326,94 +326,94 @@
         <svg id="arch-svg" viewBox="0 0 1120 330" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:Inter,-apple-system,sans-serif;display:block">
           <defs>
             <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
             </marker>
           </defs>
           <!-- 4 Layer Containers -->
-          <rect x="12" y="14" width="248" height="302" rx="8" fill="#0d0d0d" stroke="#1e1e1e" stroke-dasharray="4 4"/>
+          <rect x="12" y="14" width="248" height="302" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-dasharray="4 4"/>
           <text x="26" y="36" fill="#71717a" font-size="11" font-weight="500">01. Dữ liệu &amp; Làm sạch</text>
 
-          <rect x="284" y="14" width="268" height="302" rx="8" fill="#0d0d0d" stroke="#1e1e1e" stroke-dasharray="4 4"/>
+          <rect x="284" y="14" width="268" height="302" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-dasharray="4 4"/>
           <text x="298" y="36" fill="#71717a" font-size="11" font-weight="500">02. Nhãn, Đặc trưng &amp; Chia tập</text>
 
-          <rect x="576" y="14" width="256" height="302" rx="8" fill="#0d0d0d" stroke="#1e1e1e" stroke-dasharray="4 4"/>
+          <rect x="576" y="14" width="256" height="302" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-dasharray="4 4"/>
           <text x="590" y="36" fill="#71717a" font-size="11" font-weight="500">03. Huấn luyện &amp; Đánh giá</text>
 
-          <rect x="856" y="14" width="252" height="302" rx="8" fill="#0d0d0d" stroke="#1e1e1e" stroke-dasharray="4 4"/>
+          <rect x="856" y="14" width="252" height="302" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-dasharray="4 4"/>
           <text x="870" y="36" fill="#71717a" font-size="11" font-weight="500">04. Giải thích &amp; Ứng dụng</text>
 
           <!-- Flow Arrows (clean static lines) -->
-          <path d="M 136 132 L 136 184" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 244 226 L 302 98" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 418 128 L 418 148" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 418 214 L 418 234" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 534 268 L 594 170" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 814 166 L 872 106" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-          <path d="M 982 146 L 982 184" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 136 132 L 136 184" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 244 226 L 302 98" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 418 128 L 418 148" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 418 214 L 418 234" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 534 268 L 594 170" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 814 166 L 872 106" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M 982 146 L 982 184" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 
           <!-- Node 0: Raw Data -->
           <g class="svg-node active" data-step="0" onclick="selectPipeStep(0, this)">
             <rect class="node-box" x="28" y="56" width="216" height="76" rx="6"/>
-            <text x="42" y="80" fill="#6366f1" font-size="10.5" font-weight="600">01 · NGUỒN DỮ LIỆU GỐC</text>
-            <text x="42" y="100" fill="#ffffff" font-size="13.5" font-weight="600">3 bảng CSV H&amp;M</text>
-            <text x="42" y="118" fill="#888888" font-size="11.5">31,79M dòng · 1,37M KH</text>
+            <text x="42" y="80" fill="#2563eb" font-size="10.5" font-weight="600">01 · Nguồn dữ liệu gốc</text>
+            <text x="42" y="100" fill="#18181b" font-size="13.5" font-weight="600">3 bảng CSV H&amp;M</text>
+            <text x="42" y="118" fill="#71717a" font-size="11.5">31,79M dòng · 1,37M KH</text>
           </g>
 
           <!-- Node 1: Clean Parquet -->
           <g class="svg-node" data-step="1" onclick="selectPipeStep(1, this)">
             <rect class="node-box" x="28" y="190" width="216" height="76" rx="6"/>
-            <text x="42" y="214" fill="#6366f1" font-size="10.5" font-weight="600">02 · LÀM SẠCH &amp; PARQUET</text>
-            <text x="42" y="234" fill="#ffffff" font-size="13.5" font-weight="600">Chuẩn hóa &amp; Gộp đơn</text>
-            <text x="42" y="252" fill="#888888" font-size="11.5">9,08M đơn · Điền thiếu Age=32</text>
+            <text x="42" y="214" fill="#2563eb" font-size="10.5" font-weight="600">02 · Làm sạch &amp; Parquet</text>
+            <text x="42" y="234" fill="#18181b" font-size="13.5" font-weight="600">Chuẩn hóa &amp; Gộp đơn</text>
+            <text x="42" y="252" fill="#71717a" font-size="11.5">9,08M đơn · Điền thiếu Age=32</text>
           </g>
 
           <!-- Node 2: Churn 90d -->
           <g class="svg-node" data-step="2" onclick="selectPipeStep(2, this)">
             <rect class="node-box" x="306" y="56" width="224" height="72" rx="6"/>
-            <text x="320" y="78" fill="#6366f1" font-size="10.5" font-weight="600">03 · CHỌN NGƯỠNG CHURN</text>
-            <text x="320" y="98" fill="#ffffff" font-size="13.5" font-weight="600">Cửa sổ 90 ngày</text>
-            <text x="320" y="115" fill="#888888" font-size="11.5">Bao phủ 84,8% · 16 Snapshot</text>
+            <text x="320" y="78" fill="#2563eb" font-size="10.5" font-weight="600">03 · Chọn ngưỡng Churn</text>
+            <text x="320" y="98" fill="#18181b" font-size="13.5" font-weight="600">Cửa sổ 90 ngày</text>
+            <text x="320" y="115" fill="#71717a" font-size="11.5">Bao phủ 84,8% · 16 Snapshot</text>
           </g>
 
           <!-- Node 3: 26 Features -->
           <g class="svg-node" data-step="3" onclick="selectPipeStep(3, this)">
             <rect class="node-box" x="306" y="152" width="224" height="62" rx="6"/>
-            <text x="320" y="173" fill="#6366f1" font-size="10.5" font-weight="600">04 · KỸ THUẬT ĐẶC TRƯNG</text>
-            <text x="320" y="193" fill="#ffffff" font-size="13.5" font-weight="600">26 Đặc trưng chống rò rỉ</text>
+            <text x="320" y="173" fill="#2563eb" font-size="10.5" font-weight="600">04 · Kỹ thuật đặc trưng</text>
+            <text x="320" y="193" fill="#18181b" font-size="13.5" font-weight="600">26 Đặc trưng chống rò rỉ</text>
           </g>
 
           <!-- Node 4: Temporal Split -->
           <g class="svg-node" data-step="4" onclick="selectPipeStep(4, this)">
             <rect class="node-box" x="306" y="238" width="224" height="62" rx="6"/>
-            <text x="320" y="259" fill="#6366f1" font-size="10.5" font-weight="600">05 · CHIA TẬP THỜI GIAN</text>
-            <text x="320" y="279" fill="#ffffff" font-size="13.5" font-weight="600">Train / Val / Test (6 tháng)</text>
+            <text x="320" y="259" fill="#2563eb" font-size="10.5" font-weight="600">05 · Chia tập thời gian</text>
+            <text x="320" y="279" fill="#18181b" font-size="13.5" font-weight="600">Train / Val / Test (6 tháng)</text>
           </g>
 
           <!-- Node 5: 5 Models -->
           <g class="svg-node" data-step="5" onclick="selectPipeStep(5, this)">
             <rect class="node-box" x="598" y="96" width="214" height="140" rx="6"/>
-            <text x="612" y="122" fill="#6366f1" font-size="10.5" font-weight="600">06 · SO SÁNH 5 MÔ HÌNH</text>
-            <text x="612" y="144" fill="#ffffff" font-size="14" font-weight="600">LR · DT · RF · XGB · KNN</text>
-            <text x="612" y="168" fill="#a1a1aa" font-size="11.5">• Test toàn bộ 1.286.752 KH</text>
-            <text x="612" y="186" fill="#a1a1aa" font-size="11.5">• 6 thước đo + Confusion Matrix</text>
-            <text x="612" y="204" fill="#a1a1aa" font-size="11.5">• Calibration &amp; Error Analysis</text>
-            <text id="svg-node5-best" x="612" y="222" fill="#ffffff" font-size="11.5" font-weight="600">DT F1: 0.815 · XGB AUC: 0.841</text>
+            <text x="612" y="122" fill="#2563eb" font-size="10.5" font-weight="600">06 · So sánh 5 mô hình</text>
+            <text x="612" y="144" fill="#18181b" font-size="14" font-weight="600">LR · DT · RF · XGB · KNN</text>
+            <text x="612" y="168" fill="#52525b" font-size="11.5">• Test toàn bộ 1.286.752 KH</text>
+            <text x="612" y="186" fill="#52525b" font-size="11.5">• 6 thước đo + Confusion Matrix</text>
+            <text x="612" y="204" fill="#52525b" font-size="11.5">• Calibration &amp; Error Analysis</text>
+            <text id="svg-node5-best" x="612" y="222" fill="#18181b" font-size="11.5" font-weight="600">DT F1: 0.815 · XGB AUC: 0.841</text>
           </g>
 
           <!-- Node 6: SHAP -->
           <g class="svg-node" data-step="6" onclick="selectPipeStep(6, this)">
             <rect class="node-box" x="876" y="64" width="214" height="82" rx="6"/>
-            <text x="890" y="88" fill="#6366f1" font-size="10.5" font-weight="600">07 · GIẢI THÍCH MÔ HÌNH</text>
-            <text x="890" y="108" fill="#ffffff" font-size="13.5" font-weight="600">SHAP Explainable AI</text>
-            <text x="890" y="127" fill="#888888" font-size="11.5">Global · Beeswarm · Waterfall</text>
+            <text x="890" y="88" fill="#2563eb" font-size="10.5" font-weight="600">07 · Giải thích mô hình</text>
+            <text x="890" y="108" fill="#18181b" font-size="13.5" font-weight="600">SHAP Explainable AI</text>
+            <text x="890" y="127" fill="#71717a" font-size="11.5">Global · Beeswarm · Waterfall</text>
           </g>
 
           <!-- Node 7: Web -->
           <g class="svg-node" data-step="7" onclick="selectPipeStep(7, this)">
             <rect class="node-box" x="876" y="190" width="214" height="82" rx="6"/>
-            <text x="890" y="214" fill="#6366f1" font-size="10.5" font-weight="600">08 · ỨNG DỤNG DEMO</text>
-            <text x="890" y="234" fill="#ffffff" font-size="13.5" font-weight="600">ML Playground Web</text>
-            <text x="890" y="253" fill="#888888" font-size="11.5">Huấn luyện &amp; Dự báo trực tiếp</text>
+            <text x="890" y="214" fill="#2563eb" font-size="10.5" font-weight="600">08 · Ứng dụng demo</text>
+            <text x="890" y="234" fill="#18181b" font-size="13.5" font-weight="600">ML Playground Web</text>
+            <text x="890" y="253" fill="#71717a" font-size="11.5">Huấn luyện &amp; Dự báo trực tiếp</text>
           </g>
         </svg>
       </div>
@@ -645,7 +645,7 @@
       <div class="card" id="sandbox-result">
         <div class="card-head"><h2>Kết quả Dự báo</h2></div>
         <div style="text-align:center;color:var(--muted);padding:48px 0;font-size:13px">
-          Nhập thông số và nhấn <strong style="color:#ffffff">Dự báo ngay</strong>
+          Nhập thông số và nhấn <strong style="color:var(--text)">Dự báo ngay</strong>
         </div>
       </div>
     </div>
@@ -791,9 +791,9 @@ function selectPipeStep(idx, el) {
       <button class="btn btn-ghost" onclick="showPage('${s.tab}')" style="padding:5px 12px;font-size:12px">Mở tab chi tiết →</button>
     </div>
     <div class="grid grid-2" style="align-items:start">
-      <div style="font-size:13px;line-height:1.75;color:#d4d4d8">
-        <p><b style="color:#ffffff">Đầu vào:</b> ${s.in}</p>
-        <p style="margin-top:8px"><b style="color:#ffffff">Cách xử lý:</b> ${s.proc}</p>
+      <div style="font-size:13px;line-height:1.75;color:var(--secondary)">
+        <p><b style="color:var(--text)">Đầu vào:</b> ${s.in}</p>
+        <p style="margin-top:8px"><b style="color:var(--text)">Cách xử lý:</b> ${s.proc}</p>
         <p style="margin-top:8px"><b style="color:var(--accent)">Đầu ra &amp; Kết quả:</b> ${s.out}</p>
       </div>
       <div>
@@ -815,7 +815,7 @@ function downloadArchPng() {
     const canvas = document.createElement('canvas');
     canvas.width = 2240; canvas.height = 660;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#0a0a0a';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
@@ -850,8 +850,8 @@ async function loadDataTab() {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: { x:{grid:{color:'#1e1e1e'},ticks:{color:'#666'}}, y:{min:0,max:100,grid:{color:'#1e1e1e'},ticks:{color:'#666'}} },
-      plugins: { legend:{position:'bottom',labels:{color:'#a1a1aa',boxWidth:12}} },
+      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}}, y:{min:0,max:100,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
+      plugins: { legend:{position:'bottom',labels:{color:'#52525b',boxWidth:12}} },
     },
   });
 
@@ -871,12 +871,12 @@ async function loadDataTab() {
       datasets: [{
         label: 'Tỷ lệ Churn (%)',
         data: dataOverview.snapshots.map(s => +(s['Tỷ lệ churn'] * 100).toFixed(1)),
-        borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.12)', fill: true, tension: 0.25, pointRadius: 3,
+        borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.25, pointRadius: 3,
       }],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: { x:{grid:{color:'#1e1e1e'},ticks:{color:'#666',maxRotation:45}}, y:{min:40,max:80,grid:{color:'#1e1e1e'},ticks:{color:'#666'}} },
+      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a',maxRotation:45}}, y:{min:40,max:80,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
       plugins: { legend:{display:false} },
     },
   });
@@ -889,15 +889,15 @@ function switchDataMode(mode, btn) {
   if (mode === 'raw') {
     $('data-preview-area').innerHTML = `
       <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Mẫu 5 dòng đầu của 3 bảng dữ liệu gốc (customer_id được rút gọn cho dễ đọc):</p>
-      <h3 style="font-size:12.5px;color:#fff;margin:10px 0 6px">1. transactions_train.csv (31.788.324 dòng)</h3>${renderSimpleTable(d.raw_samples.transactions)}
-      <h3 style="font-size:12.5px;color:#fff;margin:14px 0 6px">2. customers.csv (1.371.980 dòng)</h3>${renderSimpleTable(d.raw_samples.customers)}
-      <h3 style="font-size:12.5px;color:#fff;margin:14px 0 6px">3. articles.csv (105.542 dòng)</h3>${renderSimpleTable(d.raw_samples.articles)}`;
+      <h3 style="font-size:12.5px;color:var(--text);margin:10px 0 6px">1. transactions_train.csv (31.788.324 dòng)</h3>${renderSimpleTable(d.raw_samples.transactions)}
+      <h3 style="font-size:12.5px;color:var(--text);margin:14px 0 6px">2. customers.csv (1.371.980 dòng)</h3>${renderSimpleTable(d.raw_samples.customers)}
+      <h3 style="font-size:12.5px;color:var(--text);margin:14px 0 6px">3. articles.csv (105.542 dòng)</h3>${renderSimpleTable(d.raw_samples.articles)}`;
   } else if (mode === 'clean') {
     $('data-preview-area').innerHTML = `
       <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Dữ liệu sau khi gộp đơn hàng theo ngày, ánh xạ cust_idx, xử lý missing &amp; nén Parquet (~270 MB):</p>
-      <h3 style="font-size:12.5px;color:#fff;margin:10px 0 6px">1. hm_orders.parquet (9.080.179 đơn hàng theo khách-ngày)</h3>${renderSimpleTable(d.clean_samples.hm_orders)}
-      <h3 style="font-size:12.5px;color:#fff;margin:14px 0 6px">2. hm_customers.parquet (1.371.980 KH — age đã điền thiếu, club đã mã hóa số)</h3>${renderSimpleTable(d.clean_samples.hm_customers)}
-      <h3 style="font-size:12.5px;color:#fff;margin:14px 0 6px">3. hm_types.parquet (10.383.456 cặp khách–loại sản phẩm)</h3>${renderSimpleTable(d.clean_samples.hm_types)}`;
+      <h3 style="font-size:12.5px;color:var(--text);margin:10px 0 6px">1. hm_orders.parquet (9.080.179 đơn hàng theo khách-ngày)</h3>${renderSimpleTable(d.clean_samples.hm_orders)}
+      <h3 style="font-size:12.5px;color:var(--text);margin:14px 0 6px">2. hm_customers.parquet (1.371.980 KH — age đã điền thiếu, club đã mã hóa số)</h3>${renderSimpleTable(d.clean_samples.hm_customers)}
+      <h3 style="font-size:12.5px;color:var(--text);margin:14px 0 6px">3. hm_types.parquet (10.383.456 cặp khách–loại sản phẩm)</h3>${renderSimpleTable(d.clean_samples.hm_types)}`;
   } else {
     $('data-preview-area').innerHTML = renderSimpleTable(d.cleaning_report);
   }
@@ -920,7 +920,7 @@ function selectThreshold(w, btn) {
       <div class="kpi" style="padding:12px;background:var(--bg)"><div class="kpi-val" style="font-size:22px">${s.active_rate}%</div><div class="kpi-label">Tỷ lệ Active</div></div>
       <div class="kpi" style="padding:12px;background:var(--bg)"><div class="kpi-val" style="font-size:22px;color:var(--accent)">${s.repeat_coverage}%</div><div class="kpi-label">Bao phủ mua lại</div></div>
     </div>
-    <p style="font-size:13px;line-height:1.65;color:#d4d4d8">${notes[w]}</p>`;
+    <p style="font-size:13px;line-height:1.65;color:var(--secondary)">${notes[w]}</p>`;
 }
 
 function filterFeatures(grp, btn) {
@@ -928,7 +928,7 @@ function filterFeatures(grp, btn) {
   if (btn) btn.classList.add('active');
   const rows = grp === 'Tất cả' ? dataOverview.features_catalog : dataOverview.features_catalog.filter(f => f.group === grp);
   $('features-table').innerHTML = `<table><thead><tr><th>Tên đặc trưng</th><th>Nhóm</th><th>Ý nghĩa</th><th>TB Active (0)</th><th>TB Churn (1)</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td style="font-family:'JetBrains Mono',monospace;color:#fff;font-weight:600">${r.name}</td><td><span class="tag">${r.group}</span></td><td>${r.desc}</td><td>${fmtCell('mean', r.mean_active)}</td><td>${fmtCell('mean', r.mean_churn)}</td></tr>`).join('')}
+    ${rows.map(r => `<tr><td style="font-family:'JetBrains Mono',monospace;color:var(--text);font-weight:600">${r.name}</td><td><span class="tag">${r.group}</span></td><td>${r.desc}</td><td>${fmtCell('mean', r.mean_active)}</td><td>${fmtCell('mean', r.mean_churn)}</td></tr>`).join('')}
   </tbody></table>`;
 }
 
@@ -980,12 +980,12 @@ async function loadBenchmark() {
       datasets: roc.curves.map(c => ({
         label: `${c.name} (${c.auc})`, data: c.fpr.map((x,i)=>({x, y:c.tpr[i]})),
         borderColor: c.color, backgroundColor: 'transparent', borderWidth: 2, pointRadius: 0, tension: 0.1,
-      })).concat([{ label: 'Random (0.5)', data: [{x:0,y:0},{x:1,y:1}], borderColor:'#333', borderDash:[6,4], borderWidth:1.5, pointRadius:0 }]),
+      })).concat([{ label: 'Random (0.5)', data: [{x:0,y:0},{x:1,y:1}], borderColor:'#a1a1aa', borderDash:[6,4], borderWidth:1.5, pointRadius:0 }]),
     },
     options: {
       parsing: false, responsive: true, maintainAspectRatio: false, animation: false,
-      scales: { x:{type:'linear',min:0,max:1,grid:{color:'#1e1e1e'},ticks:{color:'#666'}}, y:{type:'linear',min:0,max:1,grid:{color:'#1e1e1e'},ticks:{color:'#666'}} },
-      plugins: { legend:{position:'bottom',labels:{color:'#a1a1aa',boxWidth:12}} },
+      scales: { x:{type:'linear',min:0,max:1,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}}, y:{type:'linear',min:0,max:1,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
+      plugins: { legend:{position:'bottom',labels:{color:'#52525b',boxWidth:12}} },
     },
   });
 
@@ -1001,8 +1001,8 @@ async function loadBenchmark() {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: { x:{grid:{color:'#1e1e1e'},ticks:{color:'#666'}}, y:{min:0.6,max:1,grid:{color:'#1e1e1e'},ticks:{color:'#666'}} },
-      plugins: { legend:{position:'bottom',labels:{color:'#a1a1aa',boxWidth:12}} },
+      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}}, y:{min:0.6,max:1,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
+      plugins: { legend:{position:'bottom',labels:{color:'#52525b',boxWidth:12}} },
     },
   });
 
@@ -1019,8 +1019,8 @@ async function loadBenchmark() {
       },
       options: {
         parsing: false, responsive: true, maintainAspectRatio: false,
-        scales: { x:{type:'linear',min:0,max:1,grid:{color:'#1e1e1e'},ticks:{color:'#666'}}, y:{type:'linear',min:0,max:1,grid:{color:'#1e1e1e'},ticks:{color:'#666'}} },
-        plugins: { legend:{position:'bottom',labels:{color:'#a1a1aa',boxWidth:10,font:{size:11}}} },
+        scales: { x:{type:'linear',min:0,max:1,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}}, y:{type:'linear',min:0,max:1,grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}} },
+        plugins: { legend:{position:'bottom',labels:{color:'#52525b',boxWidth:10,font:{size:11}}} },
       },
     });
     $('brier-table').innerHTML = renderSimpleTable(cal.brier);
@@ -1075,7 +1075,7 @@ async function loadModelDetail(name) {
           <div style="display:flex;gap:4px;margin-bottom:4px"><div style="width:45px;display:flex;align-items:center;font-size:11px;color:var(--muted)">Active</div><div class="cm-cell cm-tn" style="flex:1"><div class="cm-val">${fmtN(c.TN)}</div><div class="cm-label">TN</div></div><div class="cm-cell cm-fp" style="flex:1"><div class="cm-val" style="color:#ef4444">${fmtN(c.FP)}</div><div class="cm-label">FP</div></div></div>
           <div style="display:flex;gap:4px"><div style="width:45px;display:flex;align-items:center;font-size:11px;color:var(--muted)">Churn</div><div class="cm-cell cm-fn" style="flex:1"><div class="cm-val" style="color:#ef4444">${fmtN(c.FN)}</div><div class="cm-label">FN</div></div><div class="cm-cell cm-tp" style="flex:1"><div class="cm-val">${fmtN(c.TP)}</div><div class="cm-label">TP</div></div></div>
         </div>
-        <div style="font-size:12.5px;line-height:1.85;color:#d4d4d8">
+        <div style="font-size:12.5px;line-height:1.85;color:var(--secondary)">
           <p><b>Đúng (TP+TN):</b> ${((c.TP+c.TN)/total*100).toFixed(1)}%</p>
           <p><b style="color:#ef4444">Báo giả (FP):</b> ${fmtN(c.FP)}</p>
           <p><b style="color:#ef4444">Bỏ sót (FN):</b> ${fmtN(c.FN)}</p>
@@ -1127,11 +1127,11 @@ async function trainLiveModel(baseDetail) {
     out.innerHTML = `
       <div style="border-top:1px solid var(--border);padding-top:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <span style="font-size:13px;color:#fff;font-weight:600">Đối chiếu: Kết quả vừa train (${r.train_time_sec}s) vs Chuẩn 1,28M Test</span>
+          <span style="font-size:13px;color:var(--text);font-weight:600">Đối chiếu: Kết quả vừa train (${r.train_time_sec}s) vs Chuẩn 1,28M Test</span>
           <span class="tag">TP=${fmtN(r.confusion.TP)} · TN=${fmtN(r.confusion.TN)} · FP=${fmtN(r.confusion.FP)} · FN=${fmtN(r.confusion.FN)}</span>
         </div>
         <table><thead><tr><th>Phiên bản</th>${cols.map(c=>`<th>${c==='ROC_AUC'?'ROC-AUC':c}</th>`).join('')}</tr></thead><tbody>
-          <tr><td style="color:#fff;font-weight:600">Vừa huấn luyện (25K mẫu)</td>${cols.map(c=>`<td>${fmt(r.metrics[c])}</td>`).join('')}</tr>
+          <tr><td style="color:var(--text);font-weight:600">Vừa huấn luyện (25K mẫu)</td>${cols.map(c=>`<td>${fmt(r.metrics[c])}</td>`).join('')}</tr>
           <tr><td style="color:var(--accent)">Bản chuẩn (1,28M Test)</td>${cols.map(c=>`<td>${fmt(baseDetail.metrics[c])}</td>`).join('')}</tr>
         </tbody></table>
       </div>`;
@@ -1169,15 +1169,15 @@ function renderShapBar() {
   const top12 = shapData.importance.slice(0, 12);
   const datasets = [...selectedShapModels].map(m => ({
     label: m, data: top12.map(r => r[m]),
-    backgroundColor: (MODEL_COLORS[m]||'#6366f1') + 'cc', borderRadius: 2,
+    backgroundColor: (MODEL_COLORS[m]||'#2563eb') + 'cc', borderRadius: 2,
   }));
   makeChart('chart-shap-bar', {
     type: 'bar',
     data: { labels: top12.map(r => r.Feature), datasets },
     options: {
       indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      scales: { x:{grid:{color:'#1e1e1e'},ticks:{color:'#666'}}, y:{grid:{color:'#1e1e1e'},ticks:{color:'#d4d4d8'}} },
-      plugins: { legend:{position:'bottom',labels:{color:'#a1a1aa',boxWidth:12}} },
+      scales: { x:{grid:{color:'#e4e4e7'},ticks:{color:'#71717a'}}, y:{grid:{color:'#e4e4e7'},ticks:{color:'#18181b'}} },
+      plugins: { legend:{position:'bottom',labels:{color:'#52525b',boxWidth:12}} },
     },
   });
 }
