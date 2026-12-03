@@ -1,5 +1,0 @@
-Variant,n_train,Logistic Regression,Random Forest,XGBoost,Ensemble,Luật RFM,dEnsemble_vs_prev,CI95_low,CI95_high,P(delta>0)
-"V0 một ngày chốt, đặc trưng gốc",150000,0.892,0.8886,0.8913,0.8925,0.8869,,,,
-V1 + nhiều ngày chốt,150000,0.8903,0.8872,0.8914,0.8934,0.8869,0.0009,0.0007,0.0011,1.0
-V2 + đặc trưng mới,150000,0.8929,0.893,0.8962,0.897,0.8869,0.0036,0.0034,0.0038,1.0
-V3 + refit gần test,325000,0.8923,0.8943,0.896,0.8963,0.8869,-0.0007,-0.0008,-0.0006,0.0

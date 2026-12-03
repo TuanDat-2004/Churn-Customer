@@ -1,5 +1,0 @@
-Feature set,n_features,val_PR_AUC_ensemble
-F26 đầy đủ (gồm cột log và nhân khẩu học),26,0.8754
-"F24 = F26 bỏ nhân khẩu học (Age, ClubStatus)",24,0.8704
-F22 = F26 bỏ cột log trùng lặp,22,0.8755
-F20 = bỏ cả cột log và nhân khẩu học,20,0.8712

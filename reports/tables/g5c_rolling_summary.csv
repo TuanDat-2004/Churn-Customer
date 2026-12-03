@@ -1,6 +1,0 @@
-,mean_PR_AUC,mean_delta_vs_RFM,n_snapshots_better_than_RFM
-Luật RFM,0.8748,,
-Logistic Regression,0.8807,0.0059,4/4
-Random Forest,0.8826,0.0078,4/4
-XGBoost,0.8843,0.0095,4/4
-Ensemble,0.8843,0.0095,4/4

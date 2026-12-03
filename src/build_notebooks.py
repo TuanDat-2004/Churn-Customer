@@ -628,7 +628,7 @@ def make_notebook_05() -> nbf.NotebookNode:
     nb = _new_nb()
     cells = []
 
-    cells.append(_md("""# Giai đoạn 5 & 6 — Huấn luyện, So sánh 5 Mô hình Học máy và Kiểm định Độ vững (H&M)
+    cells.append(_md("""# Giai đoạn 5 — Huấn luyện, So sánh 5 Mô hình Học máy và Phân tích Lỗi (H&M)
 
 ## Mục tiêu nghiên cứu
 1. **Xây dựng baseline nghiệp vụ:** Luật xếp hạng **RFM** (Recency, Frequency, Monetary).
@@ -640,7 +640,7 @@ def make_notebook_05() -> nbf.NotebookNode:
    - **K-Nearest Neighbors (KNN)** (Học dựa trên khoảng cách)
 3. **Đánh giá toàn diện trên toàn bộ 1.286.752 khách hàng tập Test (`2020-06-22`):**
    - Bộ 6 thước đo chuẩn: **Accuracy**, **Precision**, **Recall**, **F1-score**, **ROC-AUC** và **Ma trận nhầm lẫn (Confusion Matrix)**.
-4. **Nghiên cứu chuyên sâu & Kiểm định độ vững (Giai đoạn 5b, 5c, 5d, 6b):** Multi-snapshot, khảo sát kích thước mẫu, Ablation Study, Rolling-origin và lựa chọn bộ đặc trưng tối ưu."""))
+4. **Kiểm định độ tin cậy & Phân tích lỗi:** Đường chuẩn hóa xác suất (**Calibration Curve** + **Brier Score**) và phân tích hồ sơ **TP / TN / FP / FN** (**Error Analysis**)."""))
 
     cells.append(_code("""import sys; sys.path.insert(0, '..')
 import json, joblib
@@ -815,95 +815,45 @@ err_summary.columns = [f"{col}_{stat}" for col, stat in err_summary.columns]
 show_table(err_df.groupby('Nhóm')[['Recency', 'Frequency', 'Monetary', 'Tenure', 'ProductDiversity', 'Age']].mean().round(3).reset_index(),
            caption="Hồ sơ hành vi trung bình theo 4 nhóm TP / TN / FP / FN (XGBoost)")"""))
 
-    cells.append(_md("""## 3. Cải tiến Multi-Snapshot, Refit & Mô hình Ensemble (Giai đoạn 5b)"""))
-
-    cells.append(_code("""metrics_5b = pd.read_csv('../reports/tables/g5b_test_metrics.csv')
-show_table(metrics_5b, caption="Kết quả Giai đoạn 5b: Huấn luyện đa ngày chốt, Refit & Ensemble (trên 1.286.752 khách Test)")"""))
-
-    cells.append(_md("""## 4. Thực nghiệm Khảo sát Kích thước Mẫu Huấn luyện (Giai đoạn 5d)
-
-Trả lời câu hỏi nghiên cứu: *Huấn luyện trên mẫu 100.000 – 300.000 khách so với toàn bộ 897.645 khách của snapshot Train thay đổi PR-AUC như thế nào?*"""))
-
-    cells.append(_code("""sample_df = pd.read_csv('../reports/tables/g5d_sample_size.csv')
-pv = sample_df.pivot(index='n_train', columns='Model', values='PR_AUC').reset_index()
-show_table(pv, caption="PR-AUC trên tập Test (1,29 triệu khách) khi tăng kích thước tập huấn luyện")
-
-fig, ax = plt.subplots(figsize=(7.5, 4.5))
-for col, color in [('Logistic Regression', viz.BLUE), ('Random Forest', viz.GREEN), ('XGBoost', viz.RED)]:
-    sub = sample_df[sample_df['Model'] == col]
-    ax.plot(sub['n_train'], sub['PR_AUC'], marker='o', lw=2, color=color, label=col)
-ax.set_xscale('log')
-ax.set_xlabel("Số lượng khách hàng dùng để huấn luyện (thang log)")
-ax.set_ylabel("PR-AUC trên toàn bộ tập Test")
-ax.set_title("Quy luật bão hòa hiệu năng PR-AUC theo kích thước mẫu huấn luyện")
-ax.legend()
-save_fig("g5d_sample_size")"""))
-
-    cells.append(_md("""## 5. Kiểm định tính vững: Ablation Study, Rolling-Origin & Chọn bộ đặc trưng cuối (Giai đoạn 5c & 6b)"""))
-
-    cells.append(_code("""say("### A. Phân tích phân rã (Ablation Study V0 → V3)")
-ablation = pd.read_csv('../reports/tables/g5c_ablation.csv')
-show_table(ablation, caption="Đóng góp của từng thành phần cải tiến trên tập Test 2020-06-22")
-
-say("### B. Đánh giá Rolling-Origin trên 4 kỳ kiểm thử độc lập (2020-03 → 2020-06)")
-rolling = pd.read_csv('../reports/tables/g5c_rolling.csv')
-show_table(rolling, caption="Hiệu năng PR-AUC và khoảng tin cậy ghép cặp so với Luật RFM qua 4 kỳ kiểm thử")
-
-rolling_sum = pd.read_csv('../reports/tables/g5c_rolling_summary.csv', index_col=0)
-show_table(rolling_sum.reset_index().rename(columns={"index": "Mô hình"}), caption="Tổng hợp kết quả Rolling-Origin qua 4 kỳ kiểm thử")
-
-say("### C. Chọn bộ đặc trưng tối ưu trên tập Validation (Giai đoạn 6b)")
-fs_sel = pd.read_csv('../reports/tables/g6b_feature_set_selection.csv')
-show_table(fs_sel, caption="So sánh các tập đặc trưng trên tập Validation")
-
-fs_roll = pd.read_csv('../reports/tables/g6b_rolling_by_feature_set.csv')
-show_table(fs_roll.drop(columns=['CI95_vs_RFM_per_snapshot'], errors='ignore'), caption="Đối chiếu kết quả Rolling-Origin của các bộ đặc trưng")"""))
-
     nb.cells = cells
     return nb
 
 
 # ---------------------------------------------------------------------------------------
-# Notebook 06 — Giải thích mô hình bằng SHAP (Giai đoạn 6–7)
+# Notebook 06 — Giải thích mô hình bằng SHAP (Giai đoạn 6)
 # ---------------------------------------------------------------------------------------
 def make_notebook_06() -> nbf.NotebookNode:
     nb = _new_nb()
     cells = []
 
-    cells.append(_md("""# Giai đoạn 6–7 — Giải thích Mô hình bằng SHAP (Explainable AI - XAI) trên Dữ liệu H&M
+    cells.append(_md("""# Giai đoạn 6 — Giải thích Mô hình bằng SHAP (Explainable AI - XAI) trên Dữ liệu H&M
 
 ## Mục tiêu nghiên cứu
-1. **Bóc tách cơ chế ra quyết định của 3 mô hình học máy:** Sử dụng lý thuyết giá trị Shapley (`LinearExplainer` cho Logistic Regression, `TreeExplainer` cho Random Forest và XGBoost).
+1. **Bóc tách cơ chế ra quyết định của các mô hình học máy:** Sử dụng lý thuyết giá trị Shapley (`LinearExplainer` cho Logistic Regression, `TreeExplainer` cho Decision Tree, Random Forest và XGBoost).
 2. **Đo lường tầm quan trọng toàn cục (Global Feature Importance):** Xếp hạng các đặc trưng ảnh hưởng mạnh nhất đến dự báo rủi ro rời bỏ của khách hàng H&M.
 3. **Phân tích chiều hướng tác động (Beeswarm Summary Plot) & Đường phụ thuộc `Recency` (Dependence Plot).**
-4. **Giải thích cục bộ từng khách hàng (Local Waterfall Plot)** và đúc kết **chiến lược giữ chân khách hàng (Actionable Insights)**."""))
+4. **Giải thích cục bộ từng khách hàng (Local Waterfall Plot)** và cấu trúc luật cây quyết định **Decision Tree**."""))
 
     cells.append(_code("""import sys; sys.path.insert(0, '..')
 import json, joblib
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
 import shap
-from src import viz, data_prep
+from src import viz, splits
 from src.viz import vn, say, show_table, save_fig
-from src.robustness import build_monthly
 viz.setup()
 
-feature_meta = json.loads(open('../models/final_features.json', encoding='utf-8').read())
-FEATURES = feature_meta['features']
-say(f"- **Bộ đặc trưng được chọn:** `{feature_meta['feature_set']}`\\n"
-    f"- **Số lượng đặc trưng:** {len(FEATURES)} đặc trưng.")
+FEATURES = json.loads(open('../models/best_features.json', encoding='utf-8').read())
+say(f"- **Số lượng đặc trưng:** {len(FEATURES)} đặc trưng (đầy đủ 26 đặc trưng của mô hình chuẩn).")
 
-lr_model = joblib.load('../models/final_logistic_regression.joblib')
-rf_models = joblib.load('../models/final_random_forest.joblib')
-xgb_models = joblib.load('../models/final_xgboost.joblib')
-rf_model = rf_models[0] if isinstance(rf_models, list) else rf_models
-xgb_model = xgb_models[0] if isinstance(xgb_models, list) else xgb_models"""))
+lr_model = joblib.load('../models/best_logistic_regression.joblib')
+dt_model = joblib.load('../models/best_decision_tree.joblib')
+rf_model = joblib.load('../models/best_random_forest.joblib')
+xgb_model = joblib.load('../models/best_xgboost.joblib')"""))
 
     cells.append(_md("""## 1. Tính toán giá trị SHAP và Bảng xếp hạng Tầm quan trọng Toàn cục"""))
 
-    cells.append(_code("""df_monthly = build_monthly()
-test_sample = data_prep.load_snapshot("2020-06-22", n=2000, seed=42)
+    cells.append(_code("""test_sample = splits.load_split('test', n=2000, seed=42)
 X_test_sample = test_sample[FEATURES].reset_index(drop=True)
-background = df_monthly[df_monthly['snapshot_date'] < '2020-03-23'][FEATURES].sample(200, random_state=42)
 
 explainer_xgb = shap.TreeExplainer(xgb_model)
 shap_values_xgb = explainer_xgb.shap_values(X_test_sample, check_additivity=False)
@@ -913,12 +863,12 @@ elif shap_values_xgb.ndim == 3:
     shap_values_xgb = shap_values_xgb[:, :, 1]
 
 shap_imp = pd.read_csv('../reports/tables/g6_shap_importance.csv', index_col=0)
-show_table(shap_imp.reset_index().rename(columns={"index": "Đặc trưng"}), caption="Bảng xếp hạng tầm quan trọng đặc trưng trung bình mean(|SHAP|) trên không gian log-odds")
+show_table(shap_imp.reset_index().rename(columns={"Feature": "Đặc trưng"}), caption="Bảng xếp hạng tầm quan trọng đặc trưng trung bình mean(|SHAP|) trên tập Test")
 
-top_10 = shap_imp.head(10)[["Logistic Regression", "Random Forest", "XGBoost"]].iloc[::-1]
-ax = top_10.plot.barh(figsize=(9.5, 5.5), color=[viz.BLUE, viz.GREEN, viz.RED])
-ax.set_xlabel("mean |SHAP value| (đóng góp vào log-odds)")
-ax.set_title("So sánh 10 đặc trưng quan trọng nhất giữa 3 mô hình (H&M Test 2020-06-22)")
+top_10 = shap_imp.head(10)[["Logistic Regression", "Decision Tree", "Random Forest", "XGBoost"]].iloc[::-1]
+ax = top_10.plot.barh(figsize=(9.5, 5.5), color=[viz.BLUE, viz.ORANGE, viz.GREEN, viz.RED])
+ax.set_xlabel("mean |SHAP value|")
+ax.set_title("So sánh 10 đặc trưng quan trọng nhất giữa các mô hình (H&M Test 2020-06-22)")
 plt.legend(loc="lower right")
 save_fig("g6_shap_bar")"""))
 
