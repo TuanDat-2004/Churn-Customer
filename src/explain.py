@@ -1,6 +1,6 @@
 """Giải thích mô hình bằng SHAP (Giai đoạn 6).
 
-Dùng các mô hình chính thức trong models/best_*.joblib (sinh bởi src.modeling_v3)
+Dùng các mô hình chính thức trong models/best_*.joblib (sinh bởi src.modeling)
 và giải thích trên tập test 2020-06-22. Đầu ra:
   reports/tables/g6_shap_importance.csv   mean|SHAP| của từng mô hình
   reports/tables/g6_feature_corr.csv      tương quan Spearman của đặc trưng với Recency
@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import shap
 
-from src.modeling_v3 import FIGURES, MODELS, TABLES
+from src.modeling import FIGURES, MODELS, TABLES
 from src.splits import load_split
 
 SEED = 42

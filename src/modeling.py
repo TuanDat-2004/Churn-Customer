@@ -10,7 +10,7 @@ Thuật toán so sánh:
 Thước đo đánh giá:
   Accuracy, Precision, Recall, F1-score, ROC-AUC, Confusion Matrix
 
-Chạy:  python -m src.modeling_v3
+Chạy:  python -m src.modeling
 Đầu ra:
   reports/tables/comparison_metrics.csv       -- bảng tổng hợp 5 mô hình
   reports/tables/comparison_confusion.csv     -- confusion matrix từng mô hình

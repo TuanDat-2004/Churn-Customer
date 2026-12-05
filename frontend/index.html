@@ -461,6 +461,10 @@
       </div>
     </div>
 
+    <div style="margin-bottom:14px;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);font-size:13px;color:var(--text)">
+      <strong>Kết luận nhanh:</strong> Chọn ngưỡng <strong>90 ngày</strong> vì bao phủ <strong>84,8%</strong> chu kỳ mua lặp lại; chia tập theo thời gian (2019-06 → 2019-12 → 2020-06) để không rò rỉ dữ liệu tương lai.
+    </div>
+
     <!-- Trước vs Sau làm sạch -->
     <div class="card">
       <div class="card-head">
@@ -523,6 +527,10 @@
       </div>
     </div>
 
+    <div style="margin-bottom:14px;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);font-size:13px;color:var(--text)">
+      <strong>Kết luận nhanh:</strong> <strong>Decision Tree</strong> đạt <strong>F1 cao nhất (0,8152)</strong> ở ngưỡng 0,5 (cân bằng tốt Precision–Recall); <strong>XGBoost</strong> đạt <strong>ROC-AUC cao nhất (0,8406)</strong> về năng lực xếp hạng rủi ro.
+    </div>
+
     <div class="kpis" id="kpi-row"></div>
 
     <div class="grid grid-2">
@@ -545,12 +553,12 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Đường Chuẩn hóa Xác suất (Calibration)</h2><span class="tag">Reliability Diagram</span></div>
+        <div class="card-head"><h2>Đường Chuẩn hóa Xác suất (Calibration)</h2><span class="tag">Càng sát đường chéo = xác suất càng đáng tin</span></div>
         <div class="chart-box"><canvas id="chart-calibration"></canvas></div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Brier Score &amp; Phân tích Lỗi (Error Analysis)</h2><span class="tag">Hồ sơ TP / TN / FP / FN</span></div>
+        <div class="card-head"><h2>Brier Score &amp; Phân tích Lỗi (Error Analysis)</h2><span class="tag">Brier càng gần 0 càng tốt · TP/TN/FP/FN</span></div>
         <div id="brier-table" style="margin-bottom:14px"></div>
         <div class="table-wrap" id="error-table"></div>
       </div>
@@ -586,6 +594,10 @@
       </div>
     </div>
 
+    <div style="margin-bottom:14px;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);font-size:13px;color:var(--text)">
+      <strong>Kết luận nhanh:</strong> <strong>Frequency</strong> (tần suất mua), <strong>Recency</strong> (số ngày chưa quay lại) và <strong>Tenure</strong> (thời gian gắn bó) là 3 yếu tố ảnh hưởng mạnh nhất đến quyết định rời bỏ.
+    </div>
+
     <div class="grid grid-2">
       <div class="card span-2">
         <div class="card-head">
@@ -601,7 +613,7 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Beeswarm Summary Plot (XGBoost)</h2><span class="tag">Chiều hướng tác động</span></div>
+        <div class="card-head"><h2>Beeswarm Summary Plot (XGBoost)</h2><span class="tag">Đỏ = giá trị cao · Xanh = thấp</span></div>
         <img src="/figures/g6_shap_summary_xgb.png" class="fig-img" alt="SHAP Beeswarm XGBoost"/>
       </div>
       <div class="card">
@@ -609,11 +621,11 @@
         <img src="/figures/g6_dep_recency.png" class="fig-img" alt="SHAP Dependence Recency"/>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Giải thích cá thể: Nguy cơ Churn CAO</h2><span class="tag">Waterfall Plot</span></div>
+        <div class="card-head"><h2>Giải thích cá thể: Nguy cơ Churn CAO</h2><span class="tag">Đỏ = tăng rủi ro · Xanh = giảm</span></div>
         <img src="/figures/g6_waterfall_high_risk.png" class="fig-img" alt="Waterfall High Risk"/>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Giải thích cá thể: Khách Trung thành</h2><span class="tag">Waterfall Plot</span></div>
+        <div class="card-head"><h2>Giải thích cá thể: Khách Trung thành</h2><span class="tag">Đỏ = tăng rủi ro · Xanh = giảm</span></div>
         <img src="/figures/g6_waterfall_low_risk.png" class="fig-img" alt="Waterfall Low Risk"/>
       </div>
 
@@ -629,14 +641,28 @@
     <div class="page-head">
       <div>
         <h1>Thử nghiệm Dự báo Trực tiếp</h1>
-        <p>Nhập thông số hành vi của một khách hàng để dự báo và xem yếu tố nào kéo tăng/giảm rủi ro rời bỏ</p>
+        <p>Tra cứu khách hàng thực tế theo mã (tự động nạp đủ 26 đặc trưng) hoặc nhập thông số giả định What-if</p>
       </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head">
+        <h2>Tra cứu Khách hàng Thực tế (Tập Test 2020-06-22)</h2>
+        <span class="tag">Tự động nạp đủ 26 đặc trưng thật</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <input type="number" class="input" id="lookup-cid" placeholder="Nhập mã khách hàng (cid, vd: 0, 3, 15...)" min="0" max="1371979" style="max-width:280px" onkeydown="if(event.key==='Enter') lookupCustomer()"/>
+        <button class="btn btn-primary" onclick="lookupCustomer()">Tra cứu &amp; Dự báo</button>
+        <span style="font-size:12px;color:var(--muted)">Khách mẫu thực tế:</span>
+        <div id="customer-samples" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div id="raw-customer-profile" style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:12px"></div>
     </div>
 
     <div class="grid grid-2">
       <div class="card">
         <div class="card-head">
-          <h2>Thông số khách hàng</h2>
+          <h2>Giả lập kịch bản (What-if)</h2>
           <div class="tabs-bar" style="margin-bottom:0">
             <button class="tab-btn" onclick="fillPreset('loyal')">Trung thành</button>
             <button class="tab-btn" onclick="fillPreset('risky')">Có nguy cơ</button>
@@ -659,7 +685,7 @@
         <div class="form-grid">
           <div class="form-group"><label>Recency (ngày không mua)</label><input type="number" class="input" id="f-recency" value="45" min="0" max="730"/></div>
           <div class="form-group"><label>Frequency (số đơn hàng)</label><input type="number" class="input" id="f-frequency" value="8" min="1" max="1000"/></div>
-          <div class="form-group"><label>Monetary (tổng chi tiêu)</label><input type="number" class="input" id="f-monetary" value="2.5" step="0.1" min="0"/></div>
+          <div class="form-group"><label>Monetary (chi tiêu chuẩn hóa H&amp;M)</label><input type="number" class="input" id="f-monetary" value="2.5" step="0.1" min="0"/></div>
           <div class="form-group"><label>Tenure (ngày từ lần mua đầu)</label><input type="number" class="input" id="f-tenure" value="365" min="0" max="730"/></div>
           <div class="form-group"><label>ProductDiversity (loại SP)</label><input type="number" class="input" id="f-product-diversity" value="5" min="1" max="200"/></div>
           <div class="form-group"><label>OnlineRatio (tỷ lệ online)</label><input type="number" class="input" id="f-online-ratio" value="0.7" step="0.05" min="0" max="1"/></div>
@@ -668,7 +694,7 @@
           <div class="form-group"><label>IsOneTimeBuyer</label><select class="input" id="f-one-time"><option value="0" selected>0 – Mua nhiều lần</option><option value="1">1 – Mua 1 lần</option></select></div>
         </div>
 
-        <button class="btn btn-primary" onclick="runPrediction()" style="width:100%">Dự báo ngay</button>
+        <button class="btn btn-primary" onclick="runPrediction()" style="width:100%">Dự báo theo thông số giả lập</button>
       </div>
 
       <div class="card" id="sandbox-result">
@@ -1007,7 +1033,7 @@ async function loadBenchmark() {
   $('comparison-table').innerHTML = `<table><thead><tr><th>Mô hình</th>${labels.map(l=>`<th>${l}</th>`).join('')}<th>TP</th><th>TN</th><th>FP</th><th>FN</th></tr></thead><tbody>
     ${rows.map(r => {
       const isRfm = r.Model === 'Luật RFM';
-      return `<tr><td style="font-weight:600;color:#fff"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${MODEL_COLORS[r.Model]||'#71717a'};margin-right:8px"></span>${r.Model}</td>
+      return `<tr><td style="font-weight:600;color:var(--text)"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${MODEL_COLORS[r.Model]||'#71717a'};margin-right:8px"></span>${r.Model}</td>
         ${metrics.map(c => `<td class="${!isRfm && r[c]===best[c] ? 'cell-best' : ''}">${fmt(r[c])}</td>`).join('')}
         <td style="font-family:'JetBrains Mono',monospace">${fmtN(r.TP)}</td>
         <td style="font-family:'JetBrains Mono',monospace">${fmtN(r.TN)}</td>
@@ -1241,7 +1267,106 @@ function selectSandboxModel(btn) {
   document.querySelectorAll('#sandbox-model-select button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active'); sandboxModel = btn.dataset.model;
 }
+function renderPredictionResult(data, meta = null) {
+  const el = $('sandbox-result');
+  const gtHtml = meta
+    ? `<div style="margin-bottom:12px;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12.5px">
+         <span>Chế độ: <strong>Dữ liệu thực tế</strong> (<code style="font-family:'JetBrains Mono',monospace">cid=${meta.cid}</code> · 26 đặc trưng thật)</span>
+         <span style="font-weight:600;color:${meta.actual_churn ? 'var(--danger)' : 'var(--ok)'}">Thực tế 90 ngày sau: ${meta.actual_churn ? 'Đã rời bỏ (Churn)' : 'Ở lại (Active)'}</span>
+       </div>`
+    : `<div style="margin-bottom:12px;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:12.5px;color:var(--muted)">
+         Chế độ: <strong style="color:var(--text)">Kịch bản giả lập (What-if)</strong> — ước tính từ 9 thông số đang nhập
+       </div>`;
+
+  if (data.predictions) {
+    const valid = data.predictions.filter(p => !p.error);
+    const avg = valid.reduce((s,p)=>s+p.churn_proba,0)/Math.max(valid.length, 1);
+    const col = avg>=0.7?'var(--danger)':avg>=0.4?'var(--warn)':'var(--ok)';
+    el.innerHTML = `<div class="card-head"><h2>So sánh tất cả 5 mô hình</h2></div>${gtHtml}
+      <div class="prob-gauge"><div class="prob-circle" style="border-color:${col}"><div class="prob-pct" style="color:${col}">${(avg*100).toFixed(1)}%</div><div class="prob-lbl">Xác suất TB</div></div></div>
+      <div class="all-preds">${valid.map(p=>`<div class="pred-chip"><span style="font-weight:500;color:var(--text)">${p.model_name}</span><span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${p.churn_proba>=0.5?'var(--danger)':'var(--ok)'}">${(p.churn_proba*100).toFixed(1)}% (${p.prediction?'Churn':'Active'})</span></div>`).join('')}</div>`;
+  } else {
+    const d = data;
+    const col = d.risk==='high'?'var(--danger)':d.risk==='medium'?'var(--warn)':'var(--ok)';
+    const fiHtml = (d.top_features||[]).map(f => {
+      const v = f.contribution!==undefined?f.contribution:f.importance;
+      const pct = Math.min(Math.abs(v)/(Math.abs(d.top_features[0].contribution||d.top_features[0].importance)+1e-9)*100,100);
+      const c = v>0?'var(--danger)':'var(--ok)';
+      return `<div class="fi-row"><div class="fi-name">${f.feature}</div><div class="fi-bar-wrap"><div class="fi-bar" style="width:${pct}%;background:${c}"></div></div><div class="fi-val" style="color:${c}">${v>0?'+':''}${(v||0).toFixed(4)}</div></div>`;
+    }).join('');
+    el.innerHTML = `<div class="card-head"><h2>Kết quả: ${d.model_name}</h2></div>${gtHtml}
+      <div class="prob-gauge"><div class="prob-circle" style="border-color:${col}"><div class="prob-pct" style="color:${col}">${(d.churn_proba*100).toFixed(1)}%</div><div class="prob-lbl">Xác suất Churn</div></div>
+      <div style="font-size:15px;font-weight:600;color:${col}">${d.prediction?'Rời bỏ (Churn)':'Ở lại (Active)'}</div></div>
+      <div style="border-top:1px solid var(--border);padding-top:12px"><p style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Yếu tố tác động mạnh nhất</p>${fiHtml}</div>`;
+  }
+}
+
+async function loadCustomerSamples() {
+  const wrap = $('customer-samples');
+  if (!wrap) return;
+  try {
+    const res = await fetch('/api/customers/samples');
+    if (!res.ok) return;
+    const data = await res.json();
+    wrap.innerHTML = (data.samples || []).map(s =>
+      `<button class="tab-btn" onclick="lookupCustomer(${s.cid})" title="Recency ${s.Recency}d · Freq ${s.Frequency}">cid=${s.cid} (${s.actual_churn ? 'Churn' : 'Active'})</button>`
+    ).join('');
+  } catch {}
+}
+
+async function lookupCustomer(cidArg = null) {
+  const cidVal = cidArg !== null ? cidArg : parseInt($('lookup-cid').value, 10);
+  if (Number.isNaN(cidVal) || cidVal < 0) {
+    toast('Vui lòng nhập mã khách hàng (cid) hợp lệ.');
+    return;
+  }
+  $('lookup-cid').value = cidVal;
+  const el = $('sandbox-result');
+  el.innerHTML = '<div style="text-align:center;padding:40px"><div class="spinner"></div> Đang tra cứu khách hàng…</div>';
+  const res = await fetch(`/api/predict-customer/${cidVal}?model_name=${encodeURIComponent(sandboxModel)}`);
+  const data = await res.json();
+  if (!res.ok) {
+    el.innerHTML = `<div style="text-align:center;padding:36px;color:var(--danger)">${data.detail || 'Không tìm thấy khách hàng.'}</div>`;
+    return;
+  }
+  if (data.form_values) {
+    const fv = data.form_values;
+    $('f-recency').value = fv.recency;
+    $('f-frequency').value = fv.frequency;
+    $('f-monetary').value = fv.monetary;
+    $('f-tenure').value = fv.tenure;
+    $('f-product-diversity').value = fv.product_diversity;
+    $('f-online-ratio').value = fv.online_ratio;
+    $('f-age').value = fv.age;
+    $('f-club-status').value = fv.club_status;
+    $('f-one-time').value = fv.is_one_time_buyer;
+  }
+  const profEl = $('raw-customer-profile');
+  if (profEl) {
+    const cp = data.customer_profile;
+    if (cp) {
+      const shortHash = s => s && s.length > 16 ? s.slice(0, 12) + '…' + s.slice(-4) : (s || 'N/A');
+      profEl.style.display = 'block';
+      profEl.innerHTML = `
+        <div style="font-weight:600;margin-bottom:6px;color:var(--text)">Hồ sơ gốc từ <code style="font-family:'JetBrains Mono',monospace">data/raw/customers.csv</code> (dòng cid=${data.cid})</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;color:var(--muted)">
+          <div>customer_id: <strong style="color:var(--text);font-family:'JetBrains Mono',monospace" title="${cp.customer_id}">${shortHash(cp.customer_id)}</strong></div>
+          <div>Tuổi (age): <strong style="color:var(--text)">${cp.age}</strong></div>
+          <div>CLB (club_member_status): <strong style="color:var(--text)">${cp.club_member_status}</strong></div>
+          <div>Nhận tin (fashion_news): <strong style="color:var(--text)">${cp.fashion_news_frequency}</strong></div>
+          <div>FN / Active: <strong style="color:var(--text)">${cp.FN} / ${cp.Active}</strong></div>
+          <div>postal_code: <strong style="color:var(--text);font-family:'JetBrains Mono',monospace" title="${cp.postal_code}">${shortHash(cp.postal_code)}</strong></div>
+        </div>`;
+    } else {
+      profEl.style.display = 'none';
+    }
+  }
+  renderPredictionResult(data, { cid: data.cid, actual_churn: data.actual_churn });
+}
+
 async function runPrediction() {
+  const profEl = $('raw-customer-profile');
+  if (profEl) profEl.style.display = 'none';
   const inp = {
     model_name: sandboxModel === 'ALL' ? 'XGBoost' : sandboxModel,
     recency: parseFloat($('f-recency').value), frequency: parseFloat($('f-frequency').value),
@@ -1252,28 +1377,9 @@ async function runPrediction() {
   };
   const el = $('sandbox-result');
   el.innerHTML = '<div style="text-align:center;padding:40px"><div class="spinner"></div> Đang dự báo…</div>';
-  if (sandboxModel === 'ALL') {
-    const data = await (await fetch('/api/predict_all', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(inp) })).json();
-    const valid = data.predictions.filter(p => !p.error);
-    const avg = valid.reduce((s,p)=>s+p.churn_proba,0)/valid.length;
-    const col = avg>=0.7?'var(--danger)':avg>=0.4?'var(--warn)':'var(--ok)';
-    el.innerHTML = `<div class="card-head"><h2>So sánh tất cả 5 mô hình</h2></div>
-      <div class="prob-gauge"><div class="prob-circle" style="border-color:${col}"><div class="prob-pct" style="color:${col}">${(avg*100).toFixed(1)}%</div><div class="prob-lbl">Xác suất TB</div></div></div>
-      <div class="all-preds">${valid.map(p=>`<div class="pred-chip"><span style="font-weight:500;color:#fff">${p.model_name}</span><span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${p.churn_proba>=0.5?'var(--danger)':'var(--ok)'}">${(p.churn_proba*100).toFixed(1)}% (${p.prediction?'Churn':'Active'})</span></div>`).join('')}</div>`;
-  } else {
-    const d = await (await fetch('/api/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(inp) })).json();
-    const col = d.risk==='high'?'var(--danger)':d.risk==='medium'?'var(--warn)':'var(--ok)';
-    const fiHtml = (d.top_features||[]).map(f => {
-      const v = f.contribution!==undefined?f.contribution:f.importance;
-      const pct = Math.min(Math.abs(v)/(Math.abs(d.top_features[0].contribution||d.top_features[0].importance)+1e-9)*100,100);
-      const c = v>0?'var(--danger)':'var(--ok)';
-      return `<div class="fi-row"><div class="fi-name">${f.feature}</div><div class="fi-bar-wrap"><div class="fi-bar" style="width:${pct}%;background:${c}"></div></div><div class="fi-val" style="color:${c}">${v>0?'+':''}${(v||0).toFixed(4)}</div></div>`;
-    }).join('');
-    el.innerHTML = `<div class="card-head"><h2>Kết quả: ${d.model_name}</h2></div>
-      <div class="prob-gauge"><div class="prob-circle" style="border-color:${col}"><div class="prob-pct" style="color:${col}">${(d.churn_proba*100).toFixed(1)}%</div><div class="prob-lbl">Xác suất Churn</div></div>
-      <div style="font-size:15px;font-weight:600;color:${col}">${d.prediction?'Rời bỏ (Churn)':'Ở lại (Active)'}</div></div>
-      <div style="border-top:1px solid var(--border);padding-top:12px"><p style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Yếu tố tác động mạnh nhất</p>${fiHtml}</div>`;
-  }
+  const url = sandboxModel === 'ALL' ? '/api/predict_all' : '/api/predict';
+  const data = await (await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(inp) })).json();
+  renderPredictionResult(data);
 }
 
 function toggleTheme() {
@@ -1317,6 +1423,7 @@ function toggleTheme() {
   loadBenchmark();
   loadModelDetail('Logistic Regression');
   loadShapTab();
+  loadCustomerSamples();
 })();
 </script>
 </body>

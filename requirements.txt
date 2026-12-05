@@ -1,6 +1,7 @@
 # Data manipulation & analysis
 pandas
 numpy
+pyarrow
 openpyxl
 
 # Visualization

@@ -709,7 +709,7 @@ save_fig("comparison_metrics_bar")"""))
 - **Ma trận nhầm lẫn (Confusion Matrix):** Làm rõ sự đánh đổi kinh doanh giữa **False Positive (báo động giả — tốn chi phí voucher)** và **False Negative (bỏ sót khách sắp rời bỏ — mất khách hàng vĩnh viễn)**."""))
 
     cells.append(_code("""from sklearn.metrics import roc_curve, roc_auc_score
-from src.modeling_v3 import rfm_rule_score
+from src.modeling import rfm_rule_score
 
 # Vẽ ROC trên mẫu đại diện 100.000 khách của tập Test
 te_sample = te_full.sample(100_000, random_state=42)

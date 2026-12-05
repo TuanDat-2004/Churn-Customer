@@ -60,7 +60,7 @@ MODEL_COLORS = {
 def _load_model(name: str):
     fname = MODELS / f"best_{name.lower().replace(' ', '_')}.joblib"
     if not fname.exists():
-        raise HTTPException(404, f"Chưa có file mô hình: {fname.name}. Hãy chạy src.modeling_v3 trước.")
+        raise HTTPException(404, f"Chưa có file mô hình: {fname.name}. Hãy chạy src.modeling trước.")
     return joblib.load(fname)
 
 
@@ -117,7 +117,7 @@ def api_status():
 def api_comparison():
     p = TABLES / "comparison_metrics.csv"
     if not p.exists():
-        raise HTTPException(404, "Chưa có comparison_metrics.csv. Hãy chạy src.modeling_v3 trước.")
+        raise HTTPException(404, "Chưa có comparison_metrics.csv. Hãy chạy src.modeling trước.")
     df = pd.read_csv(p)
     df = df[["Model", "Accuracy", "Precision", "Recall", "F1", "ROC_AUC",
              "TP", "TN", "FP", "FN", "n_test", "base_rate"]]
@@ -133,7 +133,7 @@ def api_model_detail(name: str):
         raise HTTPException(400, f"Tên mô hình không hợp lệ. Chọn: {MODEL_NAMES}")
     p = TABLES / "comparison_metrics.csv"
     if not p.exists():
-        raise HTTPException(404, "Chưa có kết quả. Hãy chạy src.modeling_v3 trước.")
+        raise HTTPException(404, "Chưa có kết quả. Hãy chạy src.modeling trước.")
     df = pd.read_csv(p)
     row = df[df["Model"] == name]
     if row.empty:
@@ -333,16 +333,60 @@ class SandboxInput(BaseModel):
     is_one_time_buyer: int = Field(0, ge=0, le=1, description="Khách mua 1 lần duy nhất (0/1)")
 
 
-@app.post("/api/predict")
-def api_predict(body: SandboxInput):
-    if body.model_name not in MODEL_NAMES:
+def _predict_from_dict(model_name: str, vals: dict[str, float]) -> dict:
+    """Chạy dự báo từ dict 26 đặc trưng chuẩn; dùng chung cho Sandbox và tra cứu khách hàng."""
+    if model_name not in MODEL_NAMES:
         raise HTTPException(400, f"Tên mô hình không hợp lệ. Chọn: {MODEL_NAMES}")
     try:
-        model = _load_model(body.model_name)
+        model = _load_model(model_name)
         features = _load_features()
     except Exception as e:
         raise HTTPException(500, str(e))
 
+    X = np.array([[float(vals.get(feat, 0.0)) for feat in features]], dtype=np.float32)
+    prob = float(model.predict_proba(X)[0, 1])
+    pred = int(prob >= 0.5)
+
+    top_feats = []
+    try:
+        clf = model.named_steps.get("clf", model) if hasattr(model, "named_steps") else model
+        if hasattr(clf, "feature_importances_"):
+            imp = clf.feature_importances_
+            fi = sorted(zip(features, imp, [float(vals.get(ft, 0.0)) for ft in features]),
+                        key=lambda x: x[1], reverse=True)[:8]
+            top_feats = [{"feature": fn, "importance": round(float(iv), 5), "value": round(fv, 3)}
+                         for fn, iv, fv in fi]
+        elif hasattr(clf, "coef_"):
+            coef = clf.coef_[0]
+            scaler = model.named_steps.get("scaler", None) if hasattr(model, "named_steps") else None
+            Xs = scaler.transform(X)[0] if scaler is not None else X[0]
+            contrib = coef * Xs
+            fi = sorted(zip(features, contrib.tolist(), [float(vals.get(ft, 0.0)) for ft in features]),
+                        key=lambda x: abs(x[1]), reverse=True)[:8]
+            top_feats = [{"feature": fn, "contribution": round(float(cv), 5), "value": round(fv, 3)}
+                         for fn, cv, fv in fi]
+    except Exception:
+        pass
+
+    risk = "high" if prob >= 0.7 else ("medium" if prob >= 0.4 else "low")
+    return {
+        "model_name": model_name,
+        "churn_proba": round(prob, 4),
+        "prediction": pred,
+        "risk": risk,
+        "top_features": top_feats,
+        "input_summary": {
+            "Recency": float(vals.get("Recency", 0.0)),
+            "Frequency": float(vals.get("Frequency", 0.0)),
+            "Monetary": round(float(vals.get("Monetary", 0.0)), 2),
+            "Tenure": float(vals.get("Tenure", 0.0)),
+            "Age": float(vals.get("Age", 0.0)),
+        },
+    }
+
+
+@app.post("/api/predict")
+def api_predict(body: SandboxInput):
     # Xây dựng vector đặc trưng mẫu từ các giá trị sandbox
     # Điền các đặc trưng không nhập bằng giá trị ước tính từ recency/frequency/monetary
     r, f, m, ten = body.recency, body.frequency, body.monetary, body.tenure
@@ -379,47 +423,7 @@ def api_predict(body: SandboxInput):
         "Tenure_log": float(np.log1p(ten)),
         "AvgInterPurchase_log": float(np.log1p(avg_gap)),
     }
-
-    X = np.array([[vals.get(feat, 0.0) for feat in features]], dtype=np.float32)
-    prob = float(model.predict_proba(X)[0, 1])
-    pred = int(prob >= 0.5)
-
-    # Tầm quan trọng (approximate) dùng feature_importances_ hay coef_
-    top_feats = []
-    try:
-        clf = model.named_steps.get("clf", model) if hasattr(model, "named_steps") else model
-        if hasattr(clf, "feature_importances_"):
-            imp = clf.feature_importances_
-            fi = sorted(zip(features, imp, [vals.get(ft, 0) for ft in features]),
-                        key=lambda x: x[1], reverse=True)[:8]
-            top_feats = [{"feature": fn, "importance": round(iv, 5), "value": round(fv, 3)}
-                         for fn, iv, fv in fi]
-        elif hasattr(clf, "coef_"):
-            coef = clf.coef_[0]
-            # Lấy scaler nếu có
-            scaler = model.named_steps.get("scaler", None) if hasattr(model, "named_steps") else None
-            if scaler is not None:
-                Xs = scaler.transform(X)[0]
-            else:
-                Xs = X[0]
-            contrib = coef * Xs
-            fi = sorted(zip(features, contrib.tolist(), [vals.get(ft, 0) for ft in features]),
-                        key=lambda x: abs(x[1]), reverse=True)[:8]
-            top_feats = [{"feature": fn, "contribution": round(cv, 5), "value": round(fv, 3)}
-                         for fn, cv, fv in fi]
-    except Exception:
-        pass
-
-    risk = "high" if prob >= 0.7 else ("medium" if prob >= 0.4 else "low")
-    return {
-        "model_name": body.model_name,
-        "churn_proba": round(prob, 4),
-        "prediction": pred,
-        "risk": risk,
-        "top_features": top_feats,
-        "input_summary": {"Recency": r, "Frequency": f, "Monetary": round(m, 2),
-                          "Tenure": ten, "Age": body.age},
-    }
+    return _predict_from_dict(body.model_name, vals)
 
 
 # ─── 6. So sánh tất cả mô hình trên cùng 1 input (Sandbox so sánh) ───────────
@@ -435,6 +439,116 @@ def api_predict_all(body: SandboxInput):
         except Exception as e:
             results.append({"model_name": name, "error": str(e)})
     return {"predictions": results}
+
+
+# ─── 6b. Tra cứu & Dự báo khách hàng thực tế theo cid (đủ 26 đặc trưng) ─────
+TEST_PARQUET = ROOT / "data" / "processed" / "features_20200622.parquet"
+RAW_CUSTOMERS_CSV = ROOT / "data" / "raw" / "customers.csv"
+
+
+def _load_raw_customer(cid: int) -> dict | None:
+    """Đọc đúng dòng thứ cid trong data/raw/customers.csv (không nạp cả file vào RAM)."""
+    if not RAW_CUSTOMERS_CSV.exists():
+        return None
+    import csv
+    from itertools import islice
+    try:
+        with RAW_CUSTOMERS_CSV.open("r", encoding="utf-8", newline="") as f:
+            reader = csv.reader(f)
+            header = next(reader, None)
+            if not header:
+                return None
+            row = next(islice(reader, cid, cid + 1), None)
+            if row is None:
+                return None
+            raw = dict(zip(header, row))
+            return {
+                "customer_id": raw.get("customer_id", ""),
+                "age": raw.get("age") or "N/A",
+                "club_member_status": raw.get("club_member_status") or "N/A",
+                "fashion_news_frequency": raw.get("fashion_news_frequency") or "NONE",
+                "FN": "Có" if raw.get("FN") == "1.0" or raw.get("FN") == "1" else "Không",
+                "Active": "Có" if raw.get("Active") == "1.0" or raw.get("Active") == "1" else "Không",
+                "postal_code": raw.get("postal_code", ""),
+            }
+    except Exception:
+        return None
+
+
+@app.get("/api/customers/samples")
+def api_customer_samples():
+    """Trả về một vài khách hàng thực tế từ tập test để chọn nhanh."""
+    if not TEST_PARQUET.exists():
+        raise HTTPException(404, "Chưa có features_20200622.parquet.")
+    df = pd.read_parquet(
+        TEST_PARQUET,
+        columns=["cid", "churn", "Recency", "Frequency", "Monetary", "Age"],
+        filters=[("cid", "<=", 30)],
+    )
+    stay = df[df["churn"] == 0].head(3)
+    left = df[df["churn"] == 1].head(3)
+    samples = pd.concat([stay, left]).sort_values("cid")
+    return {"samples": [
+        {
+            "cid": int(r.cid),
+            "actual_churn": int(r.churn),
+            "Recency": int(r.Recency),
+            "Frequency": int(r.Frequency),
+            "Monetary": round(float(r.Monetary), 2),
+            "Age": int(r.Age) if pd.notna(r.Age) else 30,
+        }
+        for r in samples.itertuples(index=False)
+    ]}
+
+
+@app.get("/api/predict-customer/{cid}")
+def api_predict_customer(cid: int, model_name: str = "ALL"):
+    """Tra cứu khách hàng thực tế theo cid từ tập test và dự báo bằng đủ 26 đặc trưng thật."""
+    if not TEST_PARQUET.exists():
+        raise HTTPException(404, "Chưa có features_20200622.parquet.")
+    features = _load_features()
+    cols = ["cid", "churn"] + features
+    df = pd.read_parquet(TEST_PARQUET, columns=cols, filters=[("cid", "==", cid)])
+    if df.empty:
+        raise HTTPException(404, f"Không tìm thấy khách hàng cid={cid} trong tập test (2020-06-22).")
+
+    row = df.iloc[0]
+    vals = {feat: float(row[feat]) for feat in features}
+    form_values = {
+        "recency": round(vals["Recency"], 1),
+        "frequency": int(round(vals["Frequency"])),
+        "monetary": round(vals["Monetary"], 2),
+        "tenure": int(round(vals["Tenure"])),
+        "product_diversity": int(round(vals["ProductDiversity"])),
+        "online_ratio": round(vals["OnlineRatio"], 2),
+        "age": int(round(vals["Age"])),
+        "club_status": int(round(vals["ClubStatus"])),
+        "is_one_time_buyer": int(round(vals["IsOneTimeBuyer"])),
+    }
+
+    customer_profile = _load_raw_customer(cid)
+
+    if model_name == "ALL":
+        preds = []
+        for name in MODEL_NAMES:
+            try:
+                preds.append(_predict_from_dict(name, vals))
+            except Exception as e:
+                preds.append({"model_name": name, "error": str(e)})
+        return {
+            "cid": int(row["cid"]),
+            "actual_churn": int(row["churn"]),
+            "customer_profile": customer_profile,
+            "form_values": form_values,
+            "predictions": preds,
+        }
+
+    res = _predict_from_dict(model_name, vals)
+    res["cid"] = int(row["cid"])
+    res["actual_churn"] = int(row["churn"])
+    res["customer_profile"] = customer_profile
+    res["form_values"] = form_values
+    return res
 
 
 # ─── 7. Dữ liệu Tổng quan, Tiền xử lý, Ngưỡng Churn, 26 Đặc trưng ────────────

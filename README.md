@@ -29,7 +29,7 @@ churn-prediction/
 │   ├── features.py           # Tính 26 đặc trưng chống rò rỉ dữ liệu
 │   ├── splits.py             # Chia tập theo thời gian
 │   ├── viz.py                # Hàm vẽ biểu đồ & hiển thị bảng chuẩn
-│   ├── modeling_v3.py        # Huấn luyện & đánh giá 5 mô hình (6 thước đo)
+│   ├── modeling.py           # Huấn luyện & đánh giá 5 mô hình (6 thước đo)
 │   ├── explain.py            # Tính giá trị SHAP cho các mô hình
 │   └── build_notebooks.py    # Tự động sinh và thực thi 6 Jupyter Notebooks
 ├── models/                   # 5 mô hình đã huấn luyện (best_*.joblib) + best_features.json
@@ -52,7 +52,7 @@ churn-prediction/
 .\venv\Scripts\python.exe -m src.build_snapshots
 
 # 2. Huấn luyện & đánh giá 5 mô hình + giải thích SHAP
-.\venv\Scripts\python.exe -m src.modeling_v3
+.\venv\Scripts\python.exe -m src.modeling
 .\venv\Scripts\python.exe -m src.explain
 
 # 3. Tạo và thực thi toàn bộ 6 Jupyter Notebooks (01 -> 06)
