@@ -310,11 +310,14 @@ report = pd.DataFrame([
 show_table(report, caption="Bảng thống kê chuẩn hóa dữ liệu giao dịch H&M")
 report.to_csv(TABLES / 'g2_cleaning_report.csv', index=False, encoding='utf-8-sig')
 
-fig, ax = plt.subplots(figsize=(8.5, 3.8))
+from matplotlib.ticker import MultipleLocator
+
+fig, ax = plt.subplots(figsize=(10, 4.0))
 ax.barh(report['Bước'][::-1], report['Số dòng còn lại'][::-1], color=viz.BLUE)
 for y, v in enumerate(report['Số dòng còn lại'][::-1]):
-    ax.text(v, y, ' ' + vn(v), va='center', fontsize=9)
+    ax.text(v, y, ' ' + vn(v), va='center', fontsize=9.5)
 ax.set_xlim(0, n_raw_trans * 1.18)
+ax.xaxis.set_major_locator(MultipleLocator(10_000_000))
 ax.set_xlabel('Số lượng bản ghi')
 ax.set_title('Quy mô dữ liệu qua từng bước chuẩn hóa (H&M)')
 viz.thousands(ax, 'x')

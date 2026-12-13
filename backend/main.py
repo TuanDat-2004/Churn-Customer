@@ -1,4 +1,4 @@
-"""FastAPI backend cho ML Playground – So sánh 5 mô hình học máy.
+"""FastAPI backend cho Website Dự báo Churn H&M – So sánh 5 mô hình học máy.
 
 Chạy từ thư mục gốc dự án:
     .\\venv\\Scripts\\python -m uvicorn backend.main:app --reload
@@ -36,7 +36,7 @@ TABLES = ROOT / "reports" / "tables"
 FIGURES = ROOT / "reports" / "figures"
 MODELS = ROOT / "models"
 
-app = FastAPI(title="ML Playground – Churn Prediction", version="1.0.0")
+app = FastAPI(title="Dự báo Churn H&M", version="1.0.0")
 
 # ─── Tên và màu sắc 5 mô hình ───────────────────────────────────────────────
 MODEL_NAMES = [

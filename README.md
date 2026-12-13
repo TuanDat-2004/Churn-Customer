@@ -6,7 +6,7 @@ Nghiên cứu và so sánh hiệu quả 5 thuật toán học máy trong bài to
 - **5 mô hình so sánh**: `Logistic Regression`, `Decision Tree`, `Random Forest`, `XGBoost`, `KNN` (kèm baseline nghiệp vụ `Luật RFM`).
 - **Bộ thước đo đánh giá**: **Accuracy, Precision, Recall, F1-score, ROC-AUC, Ma trận nhầm lẫn (Confusion Matrix)** trên toàn bộ tập Test (**1.286.752 khách hàng**), kèm Calibration Curve & Error Analysis.
 - **Giải thích mô hình (XAI)**: **SHAP** (`LinearExplainer` & `TreeExplainer` cho Logistic Regression, Decision Tree, Random Forest, XGBoost).
-- **Website ML Playground**: Giao diện tối giản (FastAPI + HTML/Chart.js) cho phép so sánh 5 mô hình, huấn luyện trực tiếp với tham số tùy chỉnh và thử nghiệm dự báo.
+- **Website Dự báo Churn H&M**: Giao diện tối giản (FastAPI + HTML/Chart.js) cho phép so sánh 5 mô hình, huấn luyện trực tiếp với tham số tùy chỉnh và thử nghiệm dự báo.
 
 ## Cấu trúc dự án
 
@@ -39,7 +39,7 @@ churn-prediction/
 ├── backend/
 │   └── main.py               # FastAPI server (API so sánh, huấn luyện trực tiếp, dự báo)
 ├── frontend/
-│   └── index.html            # Giao diện ML Playground (Linear-inspired dark UI)
+│   └── index.html            # Giao diện Website Dự báo Churn H&M
 ├── requirements.txt
 └── README.md
 ```
@@ -58,6 +58,6 @@ churn-prediction/
 # 3. Tạo và thực thi toàn bộ 6 Jupyter Notebooks (01 -> 06)
 .\venv\Scripts\python.exe -m src.build_notebooks
 
-# 4. Khởi chạy Website ML Playground (http://127.0.0.1:8000)
+# 4. Khởi chạy Website Dự báo Churn H&M (http://127.0.0.1:8000)
 .\venv\Scripts\python.exe -m uvicorn backend.main:app --reload
 ```
